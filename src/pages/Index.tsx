@@ -3,6 +3,15 @@ import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
 import { ChatInput } from '@/components/ChatInput'
+import { useAuth } from '@/hooks/use-auth'
+
+function greeting(): string {
+  const h = new Date().getHours()
+  if (h < 5) return 'Boa madrugada'
+  if (h < 12) return 'Bom dia'
+  if (h < 18) return 'Boa tarde'
+  return 'Boa noite'
+}
 
 const QUICK_ACTIONS = [
   { icon: ImageIcon, label: 'Create image' },
@@ -19,15 +28,19 @@ const RECENT_CHATS = [
 ]
 
 export default function Index() {
+  const { user } = useAuth()
+  const firstName = user?.name.trim().split(/\s+/)[0] ?? ''
+
   return (
     <div className="h-full overflow-y-auto px-4 sm:px-6 md:px-12 lg:px-24 pb-24">
       <div className="max-w-4xl mx-auto w-full flex flex-col pt-10 md:pt-16 lg:pt-20 animate-fade-in-up">
         {/* Greeting */}
         <div className="text-center space-y-3 mb-10">
           <h1 className="text-3xl md:text-4xl lg:text-[40px] font-semibold tracking-tight text-white">
-            Good evening, Iqbal
+            {greeting()}
+            {firstName ? `, ${firstName}` : ''}
           </h1>
-          <p className="text-white/60 text-lg md:text-xl">How can I help you?</p>
+          <p className="text-white/60 text-lg md:text-xl">Como posso ajudar você hoje?</p>
         </div>
 
         {/* Main Input */}

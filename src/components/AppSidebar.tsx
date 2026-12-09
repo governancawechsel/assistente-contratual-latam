@@ -1,4 +1,4 @@
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   Brain,
   Plus,
@@ -9,6 +9,7 @@ import {
   Settings,
   Sparkles,
   ChevronDown,
+  LogOut,
 } from 'lucide-react'
 import {
   Sidebar,
@@ -25,7 +26,9 @@ import {
 } from '@/components/ui/sidebar'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { cn } from '@/lib/utils'
+import { useAuth } from '@/hooks/use-auth'
+import { getUserInitials } from '@/lib/auth-service'
+import { toast } from 'sonner'
 
 const FOLDERS = [
   { id: '1', title: 'Selasa', icon: Folder },
@@ -41,6 +44,15 @@ const HISTORY = [
 
 export function AppSidebar() {
   const location = useLocation()
+  const { user, signOut } = useAuth()
+  const navigate = useNavigate()
+
+  function handleSignOut() {
+    signOut()
+    toast.success('Você saiu da sua conta.', {
+      action: { label: 'Entrar novamente', onClick: () => navigate('/login') },
+    })
+  }
 
   return (
     <Sidebar className="border-none md:border-r md:border-r-white/5 bg-black/20 backdrop-blur-xl">
@@ -147,17 +159,31 @@ export function AppSidebar() {
         <div className="flex items-center justify-between px-2 py-1 rounded-xl glass-hover cursor-pointer group">
           <div className="flex items-center gap-3">
             <Avatar className="w-8 h-8 border border-white/10">
-              <AvatarImage src="https://img.usecurling.com/ppl/thumbnail?gender=male&seed=1" />
-              <AvatarFallback>MI</AvatarFallback>
+              <AvatarImage
+                src={`https://img.usecurling.com/ppl/thumbnail?seed=${user?.id ?? '0'}`}
+                alt={`Avatar de ${user?.name ?? 'usuário'}`}
+                className="w-full h-full object-cover"
+              />
+              <AvatarFallback className="bg-gradient-to-br from-[#14CFD9]/30 to-[#1B0088]/40 text-white text-xs font-semibold">
+                {user ? getUserInitials(user.name) : '??'}
+              </AvatarFallback>
             </Avatar>
             <div className="flex flex-col">
               <span className="text-sm font-medium text-white/90 group-hover:text-white">
-                Muhammad Iqbal
+                {user?.name ?? 'Visitante'}
               </span>
-              <span className="text-xs text-white/40">Free Plan</span>
+              <span className="text-xs text-white/40">{user?.email ?? ''}</span>
             </div>
           </div>
-          <ChevronDown className="w-4 h-4 text-white/30 group-hover:text-white/60" />
+          <button
+            type="button"
+            aria-label="Sair da conta"
+            title="Sair"
+            onClick={handleSignOut}
+            className="p-2 rounded-lg text-white/40 hover:text-[#F64C60] hover:bg-[#F64C60]/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F64C60]/50"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </SidebarFooter>
     </Sidebar>
