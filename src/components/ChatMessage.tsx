@@ -1,5 +1,5 @@
-import { Brain } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { WechselMark } from '@/components/WechselLogo'
 import { cn } from '@/lib/utils'
 
 interface ChatMessageProps {
@@ -21,8 +21,8 @@ export function ChatMessage({ role, content, className }: ChatMessageProps) {
     >
       {!isUser && (
         <div className="flex-shrink-0 mt-1">
-          <div className="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center">
-            <Brain className="w-4 h-4 text-white/70" />
+          <div className="w-8 h-8 rounded-lg bg-[#073A79]/40 border border-[#14CDD7]/20 flex items-center justify-center">
+            <WechselMark className="w-5 h-5" strokeWidth={22} />
           </div>
         </div>
       )}
@@ -36,7 +36,9 @@ export function ChatMessage({ role, content, className }: ChatMessageProps) {
         <div
           className={cn(
             'px-5 py-3.5 rounded-2xl text-[15px] leading-relaxed',
-            isUser ? 'glass-card rounded-tr-sm text-white' : 'bg-transparent text-white/90',
+            isUser
+              ? 'bg-[#073A79]/45 border border-[#14CDD7]/20 rounded-tr-sm text-white'
+              : 'bg-transparent text-white/90',
           )}
         >
           {typeof content === 'string' ? <p className="whitespace-pre-wrap">{content}</p> : content}
@@ -47,7 +49,7 @@ export function ChatMessage({ role, content, className }: ChatMessageProps) {
         <div className="flex-shrink-0 mt-1">
           <Avatar className="w-8 h-8 border border-white/10">
             <AvatarImage src="https://img.usecurling.com/ppl/thumbnail?gender=male&seed=1" />
-            <AvatarFallback>MI</AvatarFallback>
+            <AvatarFallback className="bg-[#3B118D]/50 text-white text-xs">EU</AvatarFallback>
           </Avatar>
         </div>
       )}

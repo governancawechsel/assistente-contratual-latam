@@ -1,16 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import {
-  Brain,
-  Plus,
-  Home,
-  Globe,
-  Folder,
-  Clock,
-  Settings,
-  Sparkles,
-  ChevronDown,
-  LogOut,
-} from 'lucide-react'
+import { Plus, Home, Folder, Clock, LogOut, MessagesSquare } from 'lucide-react'
 import {
   Sidebar,
   SidebarContent,
@@ -26,20 +15,21 @@ import {
 } from '@/components/ui/sidebar'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { WechselLogo } from '@/components/WechselLogo'
 import { useAuth } from '@/hooks/use-auth'
 import { getUserInitials } from '@/lib/auth-service'
 import { toast } from 'sonner'
 
-const FOLDERS = [
-  { id: '1', title: 'Selasa', icon: Folder },
-  { id: '2', title: 'Analytica ideas', icon: Folder },
+const THEMES = [
+  { id: '1', title: 'Escopo e SLA', icon: Folder },
+  { id: '2', title: 'PMOC e rondas', icon: Folder },
 ]
 
 const HISTORY = [
-  { id: 'h1', title: 'Poem of the past', icon: Clock },
-  { id: 'h2', title: 'Assistance request', icon: Clock },
-  { id: 'h3', title: 'What is this?', icon: Clock },
-  { id: 'h4', title: 'Analytica ideas', icon: Clock },
+  { id: 'h1', title: 'Periodicidade da ronda', icon: Clock },
+  { id: 'h2', title: 'Prazo de atendimento', icon: Clock },
+  { id: 'h3', title: 'Escopo do Anexo 01', icon: Clock },
+  { id: 'h4', title: 'Equipe residente', icon: Clock },
 ]
 
 export function AppSidebar() {
@@ -55,19 +45,18 @@ export function AppSidebar() {
   }
 
   return (
-    <Sidebar className="border-none md:border-r md:border-r-white/5 bg-black/20 backdrop-blur-xl">
+    <Sidebar className="border-none md:border-r md:border-r-white/[0.06] bg-[#000E29]/80 backdrop-blur-xl">
       <SidebarHeader className="p-4 space-y-4">
         <div className="flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2 px-2">
-            <Brain className="w-6 h-6 text-indigo-400" />
-            <span className="font-bold text-lg tracking-tight">synapse</span>
+          <Link to="/" className="flex items-center px-1" aria-label="Wechsel — início">
+            <WechselLogo size="md" />
           </Link>
           <SidebarTrigger className="text-white/50 hover:text-white" />
         </div>
 
-        <Button className="w-full justify-start gap-2 bg-white/5 hover:bg-white/15 text-white border border-white/5 shadow-sm h-10 rounded-xl transition-all">
+        <Button className="w-full justify-start gap-2 bg-[#14CDD7]/10 hover:bg-[#14CDD7]/20 text-[#8FEDF3] border border-[#14CDD7]/25 h-10 rounded-xl transition-all">
           <Plus className="w-4 h-4" />
-          New Chat
+          Nova consulta
         </Button>
       </SidebarHeader>
 
@@ -79,15 +68,15 @@ export function AppSidebar() {
                 <SidebarMenuButton asChild isActive={location.pathname === '/'}>
                   <Link to="/">
                     <Home className="w-4 h-4" />
-                    <span>Home</span>
+                    <span>Início</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild>
-                  <Link to="/">
-                    <Globe className="w-4 h-4" />
-                    <span>Explore Synapse AI</span>
+                <SidebarMenuButton asChild isActive={location.pathname.startsWith('/chat')}>
+                  <Link to="/chat/1">
+                    <MessagesSquare className="w-4 h-4" />
+                    <span>Conversas</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -96,17 +85,17 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup>
-          <SidebarGroupLabel className="text-white/40 flex justify-between items-center group/label">
-            Folder
+          <SidebarGroupLabel className="text-white/35 flex justify-between items-center group/label">
+            Temas
             <Plus className="w-3 h-3 opacity-0 group-hover/label:opacity-100 cursor-pointer" />
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {FOLDERS.map((item) => (
+              {THEMES.map((item) => (
                 <SidebarMenuItem key={item.id}>
                   <SidebarMenuButton asChild>
                     <a href="#" className="text-white/70">
-                      <item.icon className="w-4 h-4" />
+                      <item.icon className="w-4 h-4 text-[#14CDD7]/70" />
                       <span>{item.title}</span>
                     </a>
                   </SidebarMenuButton>
@@ -117,17 +106,14 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup>
-          <SidebarGroupLabel className="text-white/40">History</SidebarGroupLabel>
+          <SidebarGroupLabel className="text-white/35">Histórico</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {HISTORY.map((item) => (
                 <SidebarMenuItem key={item.id}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={location.pathname === '/chat/1' && item.id === 'h2'}
-                  >
+                  <SidebarMenuButton asChild>
                     <Link to="/chat/1" className="text-white/70">
-                      <item.icon className="w-4 h-4" />
+                      <item.icon className="w-4 h-4 text-white/30" />
                       <span>{item.title}</span>
                     </Link>
                   </SidebarMenuButton>
@@ -139,40 +125,35 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="p-4 space-y-4">
-        <div className="glass-card rounded-2xl p-4 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-500/10 rounded-full blur-xl" />
-          <div className="flex items-center gap-2 mb-2">
-            <Sparkles className="w-4 h-4 text-indigo-400" />
-            <h4 className="font-medium text-sm text-white">Synapse Pro</h4>
-          </div>
-          <p className="text-xs text-white/50 mb-4 leading-relaxed">
-            Enjoy more features like priority processing, custom AI models, and unlimited access
+        <div className="rounded-2xl p-4 relative overflow-hidden border border-[#14CDD7]/15 bg-gradient-to-br from-[#073A79]/40 to-[#3B118D]/25">
+          <div className="absolute -top-6 -right-6 w-20 h-20 rounded-full bg-[#CCF224]/10 blur-2xl" />
+          <h4 className="font-display font-semibold text-sm text-white mb-1.5 flex items-center gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#CCF224]" />
+            Base normativa
+          </h4>
+          <p className="text-xs text-white/55 leading-relaxed">
+            Respostas fundamentadas no contrato assinado e anexos, com separação entre contrato,
+            norma oficial e interpretação técnica.
           </p>
-          <Button
-            variant="secondary"
-            className="w-full bg-white/10 hover:bg-white/20 text-white border-white/5 rounded-lg h-9 text-xs"
-          >
-            Upgrade Plan
-          </Button>
         </div>
 
-        <div className="flex items-center justify-between px-2 py-1 rounded-xl glass-hover cursor-pointer group">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between px-2 py-1 rounded-xl hover:bg-white/5 transition-colors cursor-pointer group">
+          <div className="flex items-center gap-3 min-w-0">
             <Avatar className="w-8 h-8 border border-white/10">
               <AvatarImage
                 src={`https://img.usecurling.com/ppl/thumbnail?seed=${user?.id ?? '0'}`}
                 alt={`Avatar de ${user?.name ?? 'usuário'}`}
                 className="w-full h-full object-cover"
               />
-              <AvatarFallback className="bg-gradient-to-br from-[#14CFD9]/30 to-[#1B0088]/40 text-white text-xs font-semibold">
+              <AvatarFallback className="bg-gradient-to-br from-[#14CDD7]/30 to-[#3B118D]/50 text-white text-xs font-semibold">
                 {user ? getUserInitials(user.name) : '??'}
               </AvatarFallback>
             </Avatar>
-            <div className="flex flex-col">
-              <span className="text-sm font-medium text-white/90 group-hover:text-white">
+            <div className="flex flex-col min-w-0">
+              <span className="text-sm font-medium text-white/90 group-hover:text-white truncate">
                 {user?.name ?? 'Visitante'}
               </span>
-              <span className="text-xs text-white/40">{user?.email ?? ''}</span>
+              <span className="text-xs text-white/40 truncate">{user?.email ?? ''}</span>
             </div>
           </div>
           <button
@@ -180,7 +161,7 @@ export function AppSidebar() {
             aria-label="Sair da conta"
             title="Sair"
             onClick={handleSignOut}
-            className="p-2 rounded-lg text-white/40 hover:text-[#F64C60] hover:bg-[#F64C60]/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F64C60]/50"
+            className="p-2 rounded-lg text-white/40 hover:text-[#FF7A85] hover:bg-[#FF7A85]/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14CDD7]/50"
           >
             <LogOut className="w-4 h-4" />
           </button>

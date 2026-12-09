@@ -1,13 +1,7 @@
 import { useState } from 'react'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
-import { Paperclip, Globe, Mic, ChevronDown, ChevronUp } from 'lucide-react'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { Paperclip, BookOpen, ChevronUp, ArrowUp } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface ChatInputProps {
@@ -21,63 +15,44 @@ export function ChatInput({ className, focused }: ChatInputProps) {
   return (
     <div
       className={cn(
-        'relative glass rounded-[24px] overflow-hidden transition-all duration-300 ease-out flex flex-col group',
-        focused && 'ring-1 ring-white/20 bg-white/10',
+        'relative rounded-[24px] overflow-hidden transition-all duration-300 ease-out flex flex-col',
+        'bg-[#073A79]/20 backdrop-blur-xl border border-[#14CDD7]/15 shadow-brand',
+        focused && 'ring-1 ring-[#14CDD7]/40 border-[#14CDD7]/30',
         className,
       )}
     >
       <Textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
-        className="min-h-[80px] bg-transparent border-0 focus-visible:ring-0 focus-visible:ring-offset-0 resize-none text-white placeholder:text-white/40 text-base md:text-lg px-6 pt-5 pb-2"
-        placeholder="Ask Synapse AI.."
+        className="min-h-[80px] bg-transparent border-0 focus-visible:ring-0 focus-visible:ring-offset-0 resize-none text-white placeholder:text-white/35 text-base md:text-lg px-6 pt-5 pb-2"
+        placeholder="Pergunte sobre o escopo técnico do contrato…"
       />
 
-      <div className="flex items-center justify-between px-4 pb-4">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="bg-white/5 hover:bg-white/10 border border-white/5 text-white/70 rounded-full h-8 px-4 font-normal gap-2"
-            >
-              Synapse 0.11
-              <ChevronDown className="w-3 h-3 opacity-50" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            className="bg-black/80 backdrop-blur-xl border-white/10 rounded-xl text-white"
-          >
-            <DropdownMenuItem className="focus:bg-white/10">Synapse 0.11</DropdownMenuItem>
-            <DropdownMenuItem className="focus:bg-white/10">Synapse 1.0 Pro</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+      <div className="flex items-center justify-between gap-2 px-4 pb-4">
+        <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.16em] text-[#14CDD7]/70">
+          <BookOpen className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Contrato + anexos</span>
+        </div>
 
         <div className="flex items-center gap-1 sm:gap-2">
           <Button
             variant="ghost"
             size="icon"
-            className="w-8 h-8 rounded-full text-white/50 hover:text-white hover:bg-white/10"
+            aria-label="Anexar arquivo"
+            className="w-8 h-8 rounded-full text-white/45 hover:text-white hover:bg-white/10"
           >
             <Paperclip className="w-4 h-4" />
           </Button>
           <Button
-            variant="ghost"
-            size="icon"
-            className="w-8 h-8 rounded-full text-white/50 hover:text-white hover:bg-white/10"
-          >
-            <Globe className="w-4 h-4" />
-          </Button>
-          <Button
             variant="default"
             size="icon"
-            className="w-8 h-8 rounded-full bg-indigo-500 hover:bg-indigo-600 text-white ml-1 transition-all duration-200"
+            aria-label="Enviar"
+            className="w-9 h-9 rounded-full bg-[#14CDD7] hover:bg-[#3ADAE2] text-[#001336] ml-1 transition-all duration-200 shadow-lg shadow-[#14CDD7]/25 disabled:opacity-50"
           >
-            {text.length > 0 ? (
-              <ChevronUp className="w-4 h-4 animate-in fade-in zoom-in duration-200" />
+            {text.trim().length > 0 ? (
+              <ArrowUp className="w-4 h-4 animate-in fade-in zoom-in duration-200" />
             ) : (
-              <Mic className="w-4 h-4 animate-in fade-in zoom-in duration-200" />
+              <ChevronUp className="w-4 h-4 animate-in fade-in zoom-in duration-200" />
             )}
           </Button>
         </div>

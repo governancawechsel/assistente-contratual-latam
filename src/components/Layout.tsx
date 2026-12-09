@@ -5,22 +5,22 @@ import { Header } from '@/components/Header'
 
 export default function Layout() {
   return (
-    <div className="min-h-screen bg-[#060b14] text-foreground font-sans relative selection:bg-indigo-500/30 overflow-hidden">
-      {/* Complex Ambient Background Gradients */}
-      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden mix-blend-screen opacity-80">
+    <div className="min-h-screen bg-[#001336] text-foreground font-sans relative selection:bg-[#14CDD7]/30 overflow-hidden">
+      {/* Fundo ambiente — halos nas cores da marca */}
+      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden mix-blend-screen opacity-70">
         <div
-          className="absolute top-[-20%] left-[-10%] w-[60%] h-[60%] bg-[#1a4b5c] rounded-full blur-[140px] opacity-40 animate-pulse"
-          style={{ animationDuration: '8s' }}
+          className="absolute top-[-22%] left-[-12%] w-[62%] h-[62%] bg-[#14CDD7] rounded-full blur-[150px] opacity-[0.16] animate-pulse motion-reduce:animate-none"
+          style={{ animationDuration: '9s' }}
         />
         <div
-          className="absolute bottom-[-10%] right-[-20%] w-[70%] h-[70%] bg-[#5c3716] rounded-full blur-[150px] opacity-30 animate-pulse"
-          style={{ animationDuration: '12s' }}
+          className="absolute bottom-[-18%] right-[-18%] w-[66%] h-[66%] bg-[#3B118D] rounded-full blur-[160px] opacity-40 animate-pulse motion-reduce:animate-none"
+          style={{ animationDuration: '13s' }}
         />
         <div
-          className="absolute top-[30%] right-[10%] w-[40%] h-[40%] bg-[#2d3b6e] rounded-full blur-[120px] opacity-40 animate-pulse"
-          style={{ animationDuration: '10s' }}
+          className="absolute top-[26%] right-[6%] w-[42%] h-[42%] bg-[#CCF224] rounded-full blur-[150px] opacity-[0.07] animate-pulse motion-reduce:animate-none"
+          style={{ animationDuration: '11s' }}
         />
-        <div className="absolute top-[10%] left-[30%] w-[30%] h-[30%] bg-[#162544] rounded-full blur-[100px] opacity-50" />
+        <div className="absolute top-[8%] left-[28%] w-[36%] h-[36%] bg-[#073A79] rounded-full blur-[120px] opacity-40" />
       </div>
 
       <SidebarProvider className="relative z-10">

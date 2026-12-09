@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { UserPlus } from 'lucide-react'
@@ -38,11 +38,12 @@ const schema = z
 type Values = z.infer<typeof schema>
 
 const inputClass =
-  'bg-black/30 border-white/10 text-white placeholder:text-white/30 focus-visible:ring-[#14CFD9] aria-[invalid=true]:border-[#F64C60]'
+  'bg-[#000E29]/60 border-white/10 text-white placeholder:text-white/25 focus-visible:ring-[#14CDD7] aria-[invalid=true]:border-[#FF7A85]'
 
 export default function Signup() {
   const { signUp } = useAuth()
   const [serverError, setServerError] = useState<string | null>(null)
+  const navigate = useNavigate()
 
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -57,15 +58,19 @@ export default function Signup() {
     if (error) {
       setServerError(error.message)
       toast.error(error.message)
+    } else {
+      navigate('/login')
     }
   }
 
   return (
     <AuthShell>
-      <div className="glass-card rounded-3xl p-6 md:p-8 space-y-6">
+      <div className="rounded-3xl p-6 md:p-8 space-y-6 border border-[#14CDD7]/12 bg-[#073A79]/15 backdrop-blur-xl shadow-2xl shadow-black/30">
         <div className="space-y-1.5">
-          <h1 className="text-2xl font-semibold tracking-tight text-white">Criar conta</h1>
-          <p className="text-sm text-white/50">Comece a usar o agente de IA em segundos.</p>
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-white">
+            Criar acesso
+          </h1>
+          <p className="text-sm text-white/50">Área restrita aos profissionais da Wechsel.</p>
         </div>
 
         <Form {...form}>
@@ -75,7 +80,7 @@ export default function Signup() {
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-white/80">Nome completo</FormLabel>
+                  <FormLabel className="text-white/75">Nome completo</FormLabel>
                   <FormControl>
                     <Input
                       autoComplete="name"
@@ -95,13 +100,13 @@ export default function Signup() {
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-white/80">E-mail</FormLabel>
+                  <FormLabel className="text-white/75">E-mail corporativo</FormLabel>
                   <FormControl>
                     <Input
                       type="email"
                       autoComplete="username"
                       spellCheck={false}
-                      placeholder="voce@empresa.com"
+                      placeholder="voce@wechsel.com.br"
                       className={inputClass}
                       required
                       {...field}
@@ -117,8 +122,8 @@ export default function Signup() {
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-white/80">Senha</FormLabel>
-                  <FormDescription className="text-white/40">
+                  <FormLabel className="text-white/75">Senha</FormLabel>
+                  <FormDescription className="text-white/35">
                     Mínimo de 8 caracteres, com letras e números.
                   </FormDescription>
                   <FormControl>
@@ -140,7 +145,7 @@ export default function Signup() {
               name="confirmPassword"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-white/80">Confirmar senha</FormLabel>
+                  <FormLabel className="text-white/75">Confirmar senha</FormLabel>
                   <FormControl>
                     <Input
                       type="password"
@@ -158,7 +163,7 @@ export default function Signup() {
             {serverError && (
               <p
                 role="alert"
-                className="text-sm text-[#F64C60] bg-[#F64C60]/10 border border-[#F64C60]/20 rounded-lg px-3 py-2"
+                className="text-sm text-[#FFC9CE] bg-[#FF7A85]/10 border border-[#FF7A85]/25 rounded-lg px-3 py-2"
               >
                 {serverError}
               </p>

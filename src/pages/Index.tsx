@@ -1,8 +1,9 @@
-import { Image as ImageIcon, ListTodo, AlignLeft, PenLine, Sparkles, CloudRain } from 'lucide-react'
+import { FileText, ListChecks, CalendarClock, ShieldCheck, Users, Wrench } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
 import { ChatInput } from '@/components/ChatInput'
+import { WechselLogo } from '@/components/WechselLogo'
 import { useAuth } from '@/hooks/use-auth'
 
 function greeting(): string {
@@ -14,17 +15,17 @@ function greeting(): string {
 }
 
 const QUICK_ACTIONS = [
-  { icon: ImageIcon, label: 'Create image' },
-  { icon: ListTodo, label: 'Make a plan' },
-  { icon: AlignLeft, label: 'Summarize text' },
-  { icon: PenLine, label: 'Help me write' },
-  { icon: Sparkles, label: 'Brainstorm' },
+  { icon: FileText, label: 'Escopo do Anexo 01' },
+  { icon: ListChecks, label: 'Prazos de SLA' },
+  { icon: CalendarClock, label: 'Periodicidade das rondas' },
+  { icon: Wrench, label: 'PMOC e climatização' },
+  { icon: Users, label: 'Equipe e regime de trabalho' },
 ]
 
-const RECENT_CHATS = [
-  { id: '1', title: 'Poem of the past', time: '23 hours ago' },
-  { id: '2', title: 'Assistance request', time: '2 days ago' },
-  { id: '3', title: 'Analytica ideas', time: '3 weeks ago' },
+const RECENT = [
+  { id: '1', title: 'Prazo de atendimento corretivo', time: 'há 2 horas' },
+  { id: '2', title: 'Rondas por base', time: 'ontem' },
+  { id: '3', title: 'Escopo do PMOC', time: 'há 2 dias' },
 ]
 
 export default function Index() {
@@ -33,31 +34,37 @@ export default function Index() {
 
   return (
     <div className="h-full overflow-y-auto px-4 sm:px-6 md:px-12 lg:px-24 pb-24">
-      <div className="max-w-4xl mx-auto w-full flex flex-col pt-10 md:pt-16 lg:pt-20 animate-fade-in-up">
-        {/* Greeting */}
-        <div className="text-center space-y-3 mb-10">
-          <h1 className="text-3xl md:text-4xl lg:text-[40px] font-semibold tracking-tight text-white">
+      <div className="max-w-4xl mx-auto w-full flex flex-col pt-8 md:pt-14 animate-fade-in-up">
+        {/* Marca + saudação */}
+        <div className="text-center space-y-4 mb-10">
+          <div className="flex justify-center mb-2">
+            <WechselLogo size="lg" showTagline />
+          </div>
+          <h1 className="font-display text-3xl md:text-4xl lg:text-[40px] font-semibold tracking-tight text-white">
             {greeting()}
             {firstName ? `, ${firstName}` : ''}
           </h1>
-          <p className="text-white/60 text-lg md:text-xl">Como posso ajudar você hoje?</p>
+          <p className="text-white/55 text-base md:text-lg max-w-xl mx-auto">
+            Consultas sobre o escopo técnico do contrato de manutenção predial{' '}
+            <span className="text-[#7FE7EE]">Wechsel × LATAM</span>.
+          </p>
         </div>
 
-        {/* Main Input */}
+        {/* Entrada */}
         <div className="w-full max-w-3xl mx-auto mb-8">
           <ChatInput focused />
         </div>
 
-        {/* Quick Actions */}
+        {/* Sugestões */}
         <ScrollArea className="w-full whitespace-nowrap mb-12">
           <div className="flex w-max space-x-3 mx-auto pb-4 px-2">
             {QUICK_ACTIONS.map((action, i) => (
               <Button
                 key={i}
                 variant="secondary"
-                className="rounded-full bg-white/5 hover:bg-white/10 border border-white/5 text-white/80 h-10 px-5 gap-2 transition-all hover:scale-105"
+                className="rounded-full bg-white/[0.04] hover:bg-[#14CDD7]/12 border border-white/[0.06] hover:border-[#14CDD7]/30 text-white/75 hover:text-white h-10 px-5 gap-2 transition-all"
               >
-                <action.icon className="w-4 h-4 opacity-70" />
+                <action.icon className="w-4 h-4 text-[#14CDD7]/80" />
                 {action.label}
               </Button>
             ))}
@@ -65,118 +72,46 @@ export default function Index() {
           <ScrollBar orientation="horizontal" className="hidden" />
         </ScrollArea>
 
-        {/* Widgets Grid */}
+        {/* Cartões de contexto */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-10 max-w-3xl mx-auto w-full">
-          {/* Weather Widget */}
-          <div className="glass-card rounded-3xl p-6 flex flex-col justify-between h-40 group cursor-pointer hover:bg-white/10 transition-colors">
-            <div className="flex justify-between items-start">
-              <div className="flex items-center gap-1 text-white/80 font-medium">
-                Pekanbaru
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="ml-1 opacity-50"
-                >
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </div>
-              <CloudRain className="w-6 h-6 text-white" />
+          <div className="relative rounded-3xl p-6 h-44 overflow-hidden border border-[#14CDD7]/15 bg-gradient-to-br from-[#073A79]/35 to-[#3B118D]/20">
+            <div className="absolute -top-10 -right-10 w-32 h-32 rounded-full bg-[#14CDD7]/15 blur-3xl" />
+            <div className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#7FE7EE] bg-[#14CDD7]/10 border border-[#14CDD7]/20 px-2.5 py-1 rounded-full mb-3">
+              <ShieldCheck className="w-3 h-3" />
+              Fonte oficial
             </div>
-            <div className="flex justify-between items-end">
-              <div className="text-4xl font-light text-white tracking-tighter">32°C</div>
-              <div className="text-right text-sm">
-                <div className="text-white/90 font-medium">Sunny</div>
-                <div className="text-white/50">H:31° L:24°</div>
-              </div>
-            </div>
+            <h3 className="font-display text-white font-semibold mb-2">Base contratual</h3>
+            <p className="text-sm text-white/55 leading-relaxed">
+              Respostas fundamentadas no contrato assinado e nos anexos de escopo, SLA, PMOC, rondas
+              e LPU, com a origem de cada afirmação indicada.
+            </p>
           </div>
 
-          {/* Feature Widget */}
-          <div className="glass-card rounded-3xl p-6 h-40 relative group cursor-pointer hover:bg-white/10 transition-colors overflow-hidden">
-            <div className="absolute top-4 right-4 opacity-50 hover:opacity-100 transition-opacity">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M18 6 6 18" />
-                <path d="m6 6 12 12" />
-              </svg>
-            </div>
-            <div className="bg-white/10 text-white/90 text-[10px] px-2 py-0.5 rounded-full inline-flex items-center gap-1 mb-3">
-              <Sparkles className="w-3 h-3" /> New
-            </div>
-            <h3 className="text-white font-medium mb-2">Context-Aware Chat</h3>
-            <p className="text-sm text-white/50 leading-relaxed pr-6">
-              Your AI remembers past interactions to provide more relevant and personalized
-              responses.
+          <div className="relative rounded-3xl p-6 h-44 overflow-hidden border border-white/[0.06] bg-white/[0.03]">
+            <div className="absolute -bottom-10 -left-8 w-28 h-28 rounded-full bg-[#CCF224]/10 blur-3xl" />
+            <h3 className="font-display text-white font-semibold mb-2 mt-1">Como funciona</h3>
+            <p className="text-sm text-white/55 leading-relaxed">
+              Pergunte em linguagem natural. O assistente separa o que é contrato, o que é norma
+              oficial e o que é interpretação técnica — e avisa quando algo não está previsto.
             </p>
           </div>
         </div>
 
-        {/* Recent Chats */}
+        {/* Consultas recentes */}
         <div className="max-w-3xl mx-auto w-full">
-          <div className="flex items-center gap-2 mb-4 text-white/80 hover:text-white cursor-pointer transition-colors w-max">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-            </svg>
-            <span className="font-medium text-sm">Your recent chats</span>
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="m9 18 6-6-6-6" />
-            </svg>
+          <div className="flex items-center gap-2 mb-4 text-white/70">
+            <span className="font-medium text-sm">Consultas recentes</span>
           </div>
 
           <ScrollArea className="w-full whitespace-nowrap">
             <div className="flex w-max space-x-4 pb-4">
-              {RECENT_CHATS.map((chat) => (
+              {RECENT.map((chat) => (
                 <Link to={`/chat/${chat.id}`} key={chat.id}>
-                  <div className="glass-card rounded-2xl p-5 w-64 h-32 flex flex-col justify-between group hover:bg-white/10 transition-all hover:-translate-y-1">
-                    <div className="text-white/40 group-hover:text-white/60 transition-colors">
-                      <svg
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                      </svg>
-                    </div>
+                  <div className="rounded-2xl p-5 w-64 h-32 flex flex-col justify-between border border-white/[0.06] bg-white/[0.03] hover:border-[#14CDD7]/25 hover:bg-white/[0.05] transition-all hover:-translate-y-1">
+                    <FileText className="w-4 h-4 text-[#14CDD7]/60" />
                     <div>
                       <h4 className="text-white font-medium text-sm mb-1 truncate">{chat.title}</h4>
-                      <p className="text-white/40 text-xs">{chat.time}</p>
+                      <p className="text-white/35 text-xs">{chat.time}</p>
                     </div>
                   </div>
                 </Link>
