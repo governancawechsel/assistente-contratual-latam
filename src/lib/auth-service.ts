@@ -6,6 +6,7 @@
  * Persistência atual: localStorage (não há backend neste projeto).
  * - Usuários em `wechsel-ai:users` (JSON array), senha como hash SHA-256.
  * - Sessão atual em `wechsel-ai:session`.
+ * - Foto de perfil como data URL (imagem redimensionada) no próprio registro.
  */
 
 const USERS_KEY = 'wechsel-ai:users'
@@ -16,6 +17,7 @@ export interface StoredUser {
   name: string
   email: string
   passwordHash: string
+  photo: string | null
   createdAt: string
 }
 
@@ -23,11 +25,17 @@ export interface PublicUser {
   id: string
   name: string
   email: string
+  photo: string | null
   createdAt: string
 }
 
 export interface AuthError {
-  code: 'invalid-credentials' | 'email-taken' | 'email-not-found'
+  code:
+    | 'invalid-credentials'
+    | 'email-taken'
+    | 'email-not-found'
+    | 'wrong-password'
+    | 'weak-password'
   message: string
 }
 
@@ -46,8 +54,8 @@ function writeUsers(users: StoredUser[]) {
   localStorage.setItem(USERS_KEY, JSON.stringify(users))
 }
 
-function toPublic({ id, name, email, createdAt }: StoredUser): PublicUser {
-  return { id, name, email, createdAt }
+function toPublic({ id, name, email, photo, createdAt }: StoredUser): PublicUser {
+  return { id, name, email, photo: photo ?? null, createdAt }
 }
 
 /** Hash simples (SHA-256 via Web Crypto). Trocar por bcrypt/argon2 no backend real. */
@@ -81,6 +89,7 @@ export async function signUp(input: {
     name: input.name.trim(),
     email,
     passwordHash: await hashPassword(input.password),
+    photo: null,
     createdAt: new Date().toISOString(),
   }
   writeUsers([...users, user])
@@ -117,6 +126,82 @@ export async function requestPasswordReset(input: {
   }
   // Sem backend, não há envio real de e-mail: apenas confirma visualmente.
   return { data: { sent: true } }
+}
+
+/**
+ * Atualiza o nome do usuário. Retorna o usuário atualizado (o chamador
+ * deve propagá-lo para a sessão/contexto).
+ */
+export async function updateName(input: {
+  userId: string
+  name: string
+}): Promise<Result<PublicUser>> {
+  await delay(300)
+  const name = input.name.trim()
+  if (name.length < 2) {
+    return { error: { code: 'weak-password', message: 'Informe seu nome completo.' } }
+  }
+  const users = readUsers()
+  const user = users.find((u) => u.id === input.userId)
+  if (!user) {
+    return { error: { code: 'email-not-found', message: 'Conta não encontrada.' } }
+  }
+  user.name = name
+  writeUsers(users)
+  return { data: toPublic(user) }
+}
+
+/**
+ * Troca a senha: valida a senha atual antes de aplicar a nova.
+ */
+export async function updatePassword(input: {
+  userId: string
+  currentPassword: string
+  newPassword: string
+}): Promise<Result<{ ok: true }>> {
+  await delay(400)
+  const users = readUsers()
+  const user = users.find((u) => u.id === input.userId)
+  if (!user) {
+    return { error: { code: 'email-not-found', message: 'Conta não encontrada.' } }
+  }
+  const currentHash = await hashPassword(input.currentPassword)
+  if (currentHash !== user.passwordHash) {
+    return { error: { code: 'wrong-password', message: 'A senha atual está incorreta.' } }
+  }
+  if (
+    input.newPassword.length < 8 ||
+    !/[A-Za-z]/.test(input.newPassword) ||
+    !/\d/.test(input.newPassword)
+  ) {
+    return {
+      error: {
+        code: 'weak-password',
+        message: 'A nova senha precisa de ao menos 8 caracteres, com letras e números.',
+      },
+    }
+  }
+  user.passwordHash = await hashPassword(input.newPassword)
+  writeUsers(users)
+  return { data: { ok: true } }
+}
+
+/**
+ * Salva ou remove a foto de perfil (data URL) do usuário.
+ */
+export async function updatePhoto(input: {
+  userId: string
+  photo: string | null
+}): Promise<Result<PublicUser>> {
+  await delay(200)
+  const users = readUsers()
+  const user = users.find((u) => u.id === input.userId)
+  if (!user) {
+    return { error: { code: 'email-not-found', message: 'Conta não encontrada.' } }
+  }
+  user.photo = input.photo
+  writeUsers(users)
+  return { data: toPublic(user) }
 }
 
 export function saveSession(user: PublicUser) {

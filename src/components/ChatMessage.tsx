@@ -1,5 +1,7 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { WechselMark } from '@/components/WechselLogo'
+import { useAuth } from '@/hooks/use-auth'
+import { getUserInitials } from '@/lib/auth-service'
 import { cn } from '@/lib/utils'
 
 interface ChatMessageProps {
@@ -9,6 +11,7 @@ interface ChatMessageProps {
 }
 
 export function ChatMessage({ role, content, className }: ChatMessageProps) {
+  const { user } = useAuth()
   const isUser = role === 'user'
 
   return (
@@ -48,8 +51,10 @@ export function ChatMessage({ role, content, className }: ChatMessageProps) {
       {isUser && (
         <div className="flex-shrink-0 mt-1">
           <Avatar className="w-8 h-8 border border-white/10">
-            <AvatarImage src="https://img.usecurling.com/ppl/thumbnail?gender=male&seed=1" />
-            <AvatarFallback className="bg-[#3B118D]/50 text-white text-xs">EU</AvatarFallback>
+            {user?.photo ? <AvatarImage src={user.photo} alt={`Foto de ${user.name}`} /> : null}
+            <AvatarFallback className="bg-[#3B118D]/50 text-white text-xs">
+              {user ? getUserInitials(user.name) : 'EU'}
+            </AvatarFallback>
           </Avatar>
         </div>
       )}

@@ -1,14 +1,17 @@
+import { useState } from 'react'
 import { Share, Star, Settings, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useLocation } from 'react-router-dom'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { AccountSettingsDialog } from '@/components/account/AccountSettingsDialog'
 
 export function Header() {
   const location = useLocation()
   const isChat = location.pathname.startsWith('/chat')
   const isMobile = useIsMobile()
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   return (
     <header className="flex items-center justify-between gap-3 px-4 h-16 shrink-0 sticky top-0 z-40 border-b border-white/[0.04] bg-[#001336]/40 backdrop-blur-xl">
@@ -40,6 +43,7 @@ export function Header() {
           variant="ghost"
           size="icon"
           className="rounded-full text-white/60 hover:text-white hover:bg-white/10"
+          aria-label="Compartilhar"
         >
           <Share className="w-4 h-4" />
         </Button>
@@ -47,6 +51,7 @@ export function Header() {
           variant="ghost"
           size="icon"
           className="rounded-full text-white/60 hover:text-white hover:bg-white/10"
+          aria-label="Favoritar"
         >
           <Star className="w-4 h-4" />
         </Button>
@@ -54,10 +59,14 @@ export function Header() {
           variant="ghost"
           size="icon"
           className="rounded-full text-white/60 hover:text-white hover:bg-white/10"
+          aria-label="Configurações da conta"
+          onClick={() => setSettingsOpen(true)}
         >
           <Settings className="w-4 h-4" />
         </Button>
       </div>
+
+      <AccountSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
     </header>
   )
 }

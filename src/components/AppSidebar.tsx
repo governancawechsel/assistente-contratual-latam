@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Plus, Home, Folder, Clock, LogOut, MessagesSquare } from 'lucide-react'
+import { Plus, Home, Folder, Clock, LogOut, MessagesSquare, Settings } from 'lucide-react'
 import {
   Sidebar,
   SidebarContent,
@@ -16,6 +17,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { WechselLogo } from '@/components/WechselLogo'
+import { AccountSettingsDialog } from '@/components/account/AccountSettingsDialog'
 import { useAuth } from '@/hooks/use-auth'
 import { getUserInitials } from '@/lib/auth-service'
 import { toast } from 'sonner'
@@ -36,6 +38,7 @@ export function AppSidebar() {
   const location = useLocation()
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   function handleSignOut() {
     signOut()
@@ -140,11 +143,13 @@ export function AppSidebar() {
         <div className="flex items-center justify-between px-2 py-1 rounded-xl hover:bg-white/5 transition-colors cursor-pointer group">
           <div className="flex items-center gap-3 min-w-0">
             <Avatar className="w-8 h-8 border border-white/10">
-              <AvatarImage
-                src={`https://img.usecurling.com/ppl/thumbnail?seed=${user?.id ?? '0'}`}
-                alt={`Avatar de ${user?.name ?? 'usuário'}`}
-                className="w-full h-full object-cover"
-              />
+              {user?.photo ? (
+                <AvatarImage
+                  src={user.photo}
+                  alt={`Foto de ${user.name}`}
+                  className="w-full h-full object-cover"
+                />
+              ) : null}
               <AvatarFallback className="bg-gradient-to-br from-[#14CDD7]/30 to-[#3B118D]/50 text-white text-xs font-semibold">
                 {user ? getUserInitials(user.name) : '??'}
               </AvatarFallback>
@@ -156,17 +161,30 @@ export function AppSidebar() {
               <span className="text-xs text-white/40 truncate">{user?.email ?? ''}</span>
             </div>
           </div>
-          <button
-            type="button"
-            aria-label="Sair da conta"
-            title="Sair"
-            onClick={handleSignOut}
-            className="p-2 rounded-lg text-white/40 hover:text-[#FF7A85] hover:bg-[#FF7A85]/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14CDD7]/50"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              aria-label="Configurações da conta"
+              title="Configurações da conta"
+              onClick={() => setSettingsOpen(true)}
+              className="p-2 rounded-lg text-white/40 hover:text-[#14CDD7] hover:bg-[#14CDD7]/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14CDD7]/50"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              aria-label="Sair da conta"
+              title="Sair"
+              onClick={handleSignOut}
+              className="p-2 rounded-lg text-white/40 hover:text-[#FF7A85] hover:bg-[#FF7A85]/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14CDD7]/50"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </SidebarFooter>
+
+      <AccountSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
     </Sidebar>
   )
 }
