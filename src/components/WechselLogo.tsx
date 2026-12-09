@@ -1,85 +1,49 @@
 /**
- * Marca Wechsel — símbolo em SVG inline (escalável, nítido em qualquer tamanho).
- * Dois quadrados de contorno sobrepostos com o gradiente da marca:
- * ciano (#14CDD7) → limão (#CCF224).
+ * Marca Wechsel — logo oficial da empresa (lockup branco, fundo transparente).
+ * A arte vem de /brand/wechsel-logo.svg (363x81) e /brand/wechsel-symbol.svg,
+ * vetoriais que preservam a proporção original, sem distorcer nem recortar.
  */
-import { useId } from 'react'
 import { cn } from '@/lib/utils'
 
-export function WechselMark({
-  className,
-  strokeWidth = 20,
-}: {
-  className?: string
-  strokeWidth?: number
-}) {
-  const gid = useId().replace(/:/g, '')
+/** Lockup oficial: WECHSEL + símbolo + assinatura "soluções integradas". */
+export const WECHSEL_LOGO_SRC = '/brand/wechsel-logo.svg'
 
+/** Símbolo isolado — avatar do assistente. */
+export const WECHSEL_SYMBOL_SRC = '/brand/wechsel-symbol.svg'
+
+/** Símbolo isolado da marca, sem o nome. */
+export function WechselMark({ className }: { className?: string; strokeWidth?: number }) {
   return (
-    <svg
-      viewBox="0 0 200 200"
-      role="img"
-      aria-label="Wechsel"
-      className={cn('shrink-0', className)}
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <defs>
-        <linearGradient id={gid} x1="0" y1="200" x2="200" y2="0" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#14CDD7" />
-          <stop offset="0.55" stopColor="#59DB8C" />
-          <stop offset="1" stopColor="#CCF224" />
-        </linearGradient>
-      </defs>
-      <g fill="none" stroke={`url(#${gid})`} strokeWidth={strokeWidth}>
-        <rect x="10" y="55" width="135" height="135" rx="2" />
-        <rect x="55" y="10" width="135" height="135" rx="2" />
-      </g>
-    </svg>
+    <img
+      src={WECHSEL_SYMBOL_SRC}
+      alt="Wechsel"
+      draggable={false}
+      className={cn('shrink-0 select-none object-contain', className)}
+    />
   )
 }
 
-/** Lockup horizontal: símbolo + WECHSEL (+ assinatura opcional). */
+/**
+ * Logo horizontal da marca. A altura vem de `size`; a largura acompanha a
+ * proporção do arquivo (363:81).
+ */
 export function WechselLogo({
   className,
   size = 'md',
-  showTagline = false,
-  tone = 'light',
 }: {
   className?: string
   size?: 'sm' | 'md' | 'lg'
   showTagline?: boolean
   tone?: 'light' | 'dark'
 }) {
-  const scale = {
-    sm: { mark: 'h-6 w-6', word: 'text-[15px] tracking-[0.2em]', tag: 'text-[7px]' },
-    md: { mark: 'h-8 w-8', word: 'text-[20px] tracking-[0.2em]', tag: 'text-[8px]' },
-    lg: { mark: 'h-12 w-12', word: 'text-[30px] tracking-[0.18em]', tag: 'text-[10px]' },
-  }[size]
+  const height = { sm: 'h-6', md: 'h-8', lg: 'h-12' }[size]
 
   return (
-    <span className={cn('inline-flex items-center gap-2.5', className)}>
-      <WechselMark className={scale.mark} strokeWidth={size === 'lg' ? 14 : 18} />
-      <span className="flex flex-col">
-        <span
-          className={cn(
-            'font-display font-semibold uppercase leading-none',
-            tone === 'light' ? 'text-white' : 'text-[#001336]',
-            scale.word,
-          )}
-        >
-          Wechsel
-        </span>
-        {showTagline && (
-          <span
-            className={cn(
-              'mt-1 font-medium uppercase leading-none tracking-[0.24em] text-[#14CDD7]',
-              scale.tag,
-            )}
-          >
-            soluções integradas
-          </span>
-        )}
-      </span>
-    </span>
+    <img
+      src={WECHSEL_LOGO_SRC}
+      alt="Wechsel — soluções integradas"
+      draggable={false}
+      className={cn('w-auto max-w-full select-none object-contain', height, className)}
+    />
   )
 }
