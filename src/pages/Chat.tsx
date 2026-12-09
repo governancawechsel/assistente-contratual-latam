@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { listMessages, sendAgentMessage, type Conversation } from '@/services/conversations'
 import type { DisplayMessage } from '@/lib/skipAi'
 import { toast } from 'sonner'
+import pb from '@/lib/pocketbase/client'
 
 export default function Chat() {
   // A rota é /chat/:id — o parâmetro é "id", não "conversationId".
@@ -39,10 +40,17 @@ export default function Chat() {
     }
 
     setLoading(true)
-    listMessages(conversationId!)
-      .then((msgs) => {
+    Promise.all([
+      listMessages(conversationId!),
+      pb
+        .collection('chat_conversations')
+        .getOne<Conversation>(conversationId!)
+        .catch(() => null),
+    ])
+      .then(([msgs, conv]) => {
         if (cancelled) return
         setMessages(msgs)
+        setConversation(conv)
         setLoading(false)
       })
       .catch(() => {
