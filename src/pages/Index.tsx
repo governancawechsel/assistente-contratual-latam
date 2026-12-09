@@ -1,10 +1,13 @@
 import { FileText, ListChecks, CalendarClock, ShieldCheck, Users, Wrench } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
 import { ChatInput } from '@/components/ChatInput'
 import { WechselLogo } from '@/components/WechselLogo'
 import { useAuth } from '@/hooks/use-auth'
+import { listConversations, type Conversation } from '@/services/conversations'
+import { useRealtime } from '@/hooks/use-realtime'
 
 function greeting(): string {
   const h = new Date().getHours()
@@ -22,15 +25,37 @@ const QUICK_ACTIONS = [
   { icon: Users, label: 'Equipe e regime de trabalho' },
 ]
 
-const RECENT = [
-  { id: '1', title: 'Prazo de atendimento corretivo', time: 'há 2 horas' },
-  { id: '2', title: 'Rondas por base', time: 'ontem' },
-  { id: '3', title: 'Escopo do PMOC', time: 'há 2 dias' },
-]
-
 export default function Index() {
-  const { user } = useAuth()
+  const { user, pocketbaseIdentity } = useAuth()
+  const navigate = useNavigate()
   const firstName = user?.name.trim().split(/\s+/)[0] ?? ''
+  const [draft, setDraft] = useState('')
+  const [conversations, setConversations] = useState<Conversation[]>([])
+
+  useRealtime<Conversation>(
+    'chat_conversations',
+    () => {
+      if (!pocketbaseIdentity) return
+      listConversations(pocketbaseIdentity.pbUserId)
+        .then(setConversations)
+        .catch(() => {})
+    },
+    !!pocketbaseIdentity,
+  )
+
+  useEffect(() => {
+    if (!pocketbaseIdentity) return
+    listConversations(pocketbaseIdentity.pbUserId)
+      .then(setConversations)
+      .catch(() => {})
+  }, [pocketbaseIdentity?.pbUserId])
+
+  /** Envia a primeira mensagem da nova conversa (a conversa é criada no envio). */
+  function handleDraftSend() {
+    const text = draft.trim()
+    if (!text) return
+    navigate(`/chat/nova?draft=${encodeURIComponent(text)}`)
+  }
 
   return (
     <div className="h-full overflow-y-auto px-4 sm:px-6 md:px-12 lg:px-24 pb-24">
@@ -52,7 +77,7 @@ export default function Index() {
 
         {/* Entrada */}
         <div className="w-full max-w-3xl mx-auto mb-8">
-          <ChatInput focused />
+          <ChatInput focused value={draft} onValueChange={setDraft} onSend={handleDraftSend} />
         </div>
 
         {/* Sugestões */}
@@ -63,6 +88,7 @@ export default function Index() {
                 key={i}
                 variant="secondary"
                 className="rounded-full bg-white/[0.04] hover:bg-[#14CDD7]/12 border border-white/[0.06] hover:border-[#14CDD7]/30 text-white/75 hover:text-white h-10 px-5 gap-2 transition-all"
+                onClick={() => navigate(`/chat/nova?draft=${encodeURIComponent(action.label)}`)}
               >
                 <action.icon className="w-4 h-4 text-[#14CDD7]/80" />
                 {action.label}
@@ -97,7 +123,7 @@ export default function Index() {
           </div>
         </div>
 
-        {/* Consultas recentes */}
+        {/* Consultas recentes — agora do histórico real do usuário */}
         <div className="max-w-3xl mx-auto w-full">
           <div className="flex items-center gap-2 mb-4 text-white/70">
             <span className="font-medium text-sm">Consultas recentes</span>
@@ -105,13 +131,23 @@ export default function Index() {
 
           <ScrollArea className="w-full whitespace-nowrap">
             <div className="flex w-max space-x-4 pb-4">
-              {RECENT.map((chat) => (
+              {conversations.length === 0 && (
+                <p className="text-white/30 text-sm py-8">
+                  Nenhuma consulta ainda — sua primeira conversa aparece aqui.
+                </p>
+              )}
+              {conversations.map((chat) => (
                 <Link to={`/chat/${chat.id}`} key={chat.id}>
                   <div className="rounded-2xl p-5 w-64 h-32 flex flex-col justify-between border border-white/[0.06] bg-white/[0.03] hover:border-[#14CDD7]/25 hover:bg-white/[0.05] transition-all hover:-translate-y-1">
                     <FileText className="w-4 h-4 text-[#14CDD7]/60" />
                     <div>
                       <h4 className="text-white font-medium text-sm mb-1 truncate">{chat.title}</h4>
-                      <p className="text-white/35 text-xs">{chat.time}</p>
+                      <p className="text-white/35 text-xs">
+                        {new Date(chat.last_message_at).toLocaleDateString('pt-BR', {
+                          day: '2-digit',
+                          month: 'short',
+                        })}
+                      </p>
                     </div>
                   </div>
                 </Link>

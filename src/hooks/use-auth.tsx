@@ -11,11 +11,15 @@ import {
   updatePassword as serviceUpdatePassword,
   updatePhoto as serviceUpdatePhoto,
 } from '@/lib/auth-service'
-import type { AuthError, PublicUser } from '@/lib/auth-service'
+import type { AuthError, LocalSession, PublicUser } from '@/lib/auth-service'
+import { clearPocketbaseIdentity, ensurePocketbaseIdentity } from '@/services/identity'
+import type { PocketbaseIdentity } from '@/services/identity'
 
 interface AuthContextValue {
   user: PublicUser | null
   loading: boolean
+  /** Identidade PocketBase da sessão (dono das conversas); null enquanto a ponte não está pronta. */
+  pocketbaseIdentity: PocketbaseIdentity | null
   signIn: (email: string, password: string) => Promise<AuthError | null>
   signUp: (name: string, email: string, password: string) => Promise<AuthError | null>
   signOut: () => void
@@ -26,45 +30,93 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
-function persist(next: PublicUser): PublicUser {
-  saveSession(next)
-  return next
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<PublicUser | null>(null)
+  const [identity, setIdentity] = useState<PocketbaseIdentity | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    setUser(getSession())
+    let cancelled = false
+    const current = getSession()
+    setUser(current?.user ?? null)
     setLoading(false)
+
+    // Garante o espelho do usuário no PocketBase (identidade das conversas).
+    // Sem a ponte, o app continua usável: o histórico apenas não persiste.
+    if (current?.user) {
+      ensurePocketbaseIdentity(current.user)
+        .then((pbIdentity) => {
+          if (!cancelled) setIdentity(pbIdentity)
+        })
+        .catch(() => {
+          // Sessão local continua válida; conversas não persistem sem a ponte.
+        })
+    }
+    return () => {
+      cancelled = true
+    }
   }, [])
+
+  // O login local (signIn/signUp do auth-service) muda o usuário sem mudar a
+  // identidade do PocketBase: reage a essa troca recriando a ponte.
+  useEffect(() => {
+    if (!user || identity?.pbUserId) return
+    let cancelled = false
+    ensurePocketbaseIdentity(user)
+      .then((pbIdentity) => {
+        if (!cancelled) setIdentity(pbIdentity)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [user, identity])
 
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
       loading,
+      pocketbaseIdentity: identity,
       signIn: async (email, password) => {
         const result = await signIn({ email, password })
         if (result.error) return result.error
-        setUser(persist(result.data))
+        setUser(result.data)
+        setIdentity(null) // a ponte é recriada para o novo usuário
+        try {
+          const pbIdentity = await ensurePocketbaseIdentity(result.data)
+          saveSession(result.data, pbIdentity)
+          setIdentity(pbIdentity)
+        } catch {
+          saveSession(result.data, null)
+        }
         return null
       },
       signUp: async (name, email, password) => {
         const result = await signUp({ name, email, password })
         if (result.error) return result.error
-        setUser(persist(result.data))
+        setUser(result.data)
+        setIdentity(null)
+        try {
+          const pbIdentity = await ensurePocketbaseIdentity(result.data)
+          saveSession(result.data, pbIdentity)
+          setIdentity(pbIdentity)
+        } catch {
+          saveSession(result.data, null)
+        }
         return null
       },
       signOut: () => {
         serviceSignOut()
+        clearPocketbaseIdentity()
         setUser(null)
+        setIdentity(null)
       },
       updateName: async (name) => {
         if (!user) return { code: 'email-not-found', message: 'Sessão expirada. Entre novamente.' }
         const result = await serviceUpdateName({ userId: user.id, name })
         if (result.error) return result.error
-        setUser(persist(result.data))
+        setUser(result.data)
+        if (identity) saveSession(result.data, identity)
         return null
       },
       updatePassword: async (currentPassword, newPassword) => {
@@ -81,11 +133,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!user) return { code: 'email-not-found', message: 'Sessão expirada. Entre novamente.' }
         const result = await serviceUpdatePhoto({ userId: user.id, photo })
         if (result.error) return result.error
-        setUser(persist(result.data))
+        setUser(result.data)
+        if (identity) saveSession(result.data, identity)
         return null
       },
     }),
-    [user, loading],
+    [user, loading, identity],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

@@ -1,6 +1,18 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Plus, Home, Folder, Clock, LogOut, MessagesSquare, Settings } from 'lucide-react'
+import {
+  Plus,
+  Home,
+  Folder,
+  Clock,
+  LogOut,
+  MessagesSquare,
+  Settings,
+  MessageSquare,
+} from 'lucide-react'
+import { useAuth } from '@/hooks/use-auth'
+import { listConversations, type Conversation } from '@/services/conversations'
+import { useRealtime } from '@/hooks/use-realtime'
 import {
   Sidebar,
   SidebarContent,
@@ -18,7 +30,6 @@ import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { WechselLogo } from '@/components/WechselLogo'
 import { AccountSettingsDialog } from '@/components/account/AccountSettingsDialog'
-import { useAuth } from '@/hooks/use-auth'
 import { getUserInitials } from '@/lib/auth-service'
 import { toast } from 'sonner'
 
@@ -27,21 +38,38 @@ const THEMES = [
   { id: '2', title: 'PMOC e rondas', icon: Folder },
 ]
 
-const HISTORY = [
-  { id: 'h1', title: 'Periodicidade da ronda', icon: Clock },
-  { id: 'h2', title: 'Prazo de atendimento', icon: Clock },
-  { id: 'h3', title: 'Escopo do Anexo 01', icon: Clock },
-  { id: 'h4', title: 'Equipe residente', icon: Clock },
-]
-
 export function AppSidebar() {
   const location = useLocation()
-  const { user, signOut } = useAuth()
+  const { user, signOut, pocketbaseIdentity } = useAuth()
   const navigate = useNavigate()
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [conversations, setConversations] = useState<Conversation[]>([])
+
+  // Histórico real: recarrega quando a identidade PocketBase fica pronta e a
+  // cada evento do PocketBase (nova conversa criada em outra aba/stream).
+  useRealtime<Conversation>(
+    'chat_conversations',
+    () => {
+      refreshConversations()
+    },
+    !!pocketbaseIdentity,
+  )
+
+  function refreshConversations() {
+    if (!pocketbaseIdentity) return
+    listConversations(pocketbaseIdentity.pbUserId)
+      .then(setConversations)
+      .catch(() => setConversations([]))
+  }
+
+  useEffect(() => {
+    refreshConversations()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pocketbaseIdentity?.pbUserId])
 
   function handleSignOut() {
     signOut()
+    setConversations([])
     toast.success('Você saiu da sua conta.', {
       action: { label: 'Entrar novamente', onClick: () => navigate('/login') },
     })
@@ -57,7 +85,10 @@ export function AppSidebar() {
           <SidebarTrigger className="text-white/50 hover:text-white" />
         </div>
 
-        <Button className="w-full justify-start gap-2 bg-[#14CDD7]/10 hover:bg-[#14CDD7]/20 text-[#8FEDF3] border border-[#14CDD7]/25 h-10 rounded-xl transition-all">
+        <Button
+          className="w-full justify-start gap-2 bg-[#14CDD7]/10 hover:bg-[#14CDD7]/20 text-[#8FEDF3] border border-[#14CDD7]/25 h-10 rounded-xl transition-all"
+          onClick={() => navigate('/')}
+        >
           <Plus className="w-4 h-4" />
           Nova consulta
         </Button>
@@ -77,7 +108,7 @@ export function AppSidebar() {
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={location.pathname.startsWith('/chat')}>
-                  <Link to="/chat/1">
+                  <Link to={conversations[0] ? `/chat/${conversations[0].id}` : '/chat/nova'}>
                     <MessagesSquare className="w-4 h-4" />
                     <span>Conversas</span>
                   </Link>
@@ -112,12 +143,20 @@ export function AppSidebar() {
           <SidebarGroupLabel className="text-white/35">Histórico</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {HISTORY.map((item) => (
-                <SidebarMenuItem key={item.id}>
-                  <SidebarMenuButton asChild>
-                    <Link to="/chat/1" className="text-white/70">
-                      <item.icon className="w-4 h-4 text-white/30" />
-                      <span>{item.title}</span>
+              {conversations.length === 0 && (
+                <p className="px-2 py-1.5 text-xs text-white/30">
+                  Nenhuma conversa ainda. Envie a primeira mensagem para começar.
+                </p>
+              )}
+              {conversations.map((conversation) => (
+                <SidebarMenuItem key={conversation.id}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={location.pathname === `/chat/${conversation.id}`}
+                  >
+                    <Link to={`/chat/${conversation.id}`} className="text-white/70">
+                      <MessageSquare className="w-4 h-4 text-white/30 shrink-0" />
+                      <span className="truncate">{conversation.title}</span>
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>

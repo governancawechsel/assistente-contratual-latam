@@ -12,6 +12,19 @@
 const USERS_KEY = 'wechsel-ai:users'
 const SESSION_KEY = 'wechsel-ai:session'
 
+/**
+ * Sessão completa: o usuário local (autenticação do app, em localStorage) +
+ * o token de um usuário espelho no PocketBase, usado para persistir conversas
+ * e mensagens e para chamar o agente de IA em /backend/v1/agent/*.
+ */
+export interface LocalSession {
+  user: PublicUser
+  /** Token de auth do espelho do usuário no PocketBase (pode faltar em sessões antigas). */
+  pbToken: string | null
+  /** id do usuário no PocketBase — dono das conversas/mensagens persistidas. */
+  pbUserId: string | null
+}
+
 export interface StoredUser {
   id: string
   name: string
@@ -204,14 +217,25 @@ export async function updatePhoto(input: {
   return { data: toPublic(user) }
 }
 
-export function saveSession(user: PublicUser) {
-  localStorage.setItem(SESSION_KEY, JSON.stringify(user))
+export function saveSession(user: PublicUser, pb: { pbToken: string; pbUserId: string } | null) {
+  const session: LocalSession = {
+    user,
+    pbToken: pb?.pbToken ?? null,
+    pbUserId: pb?.pbUserId ?? null,
+  }
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session))
 }
 
-export function getSession(): PublicUser | null {
+export function getSession(): LocalSession | null {
   try {
     const raw = localStorage.getItem(SESSION_KEY)
-    return raw ? (JSON.parse(raw) as PublicUser) : null
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as LocalSession | PublicUser
+    // Sessões antigas guardavam só o PublicUser — normaliza para LocalSession.
+    if (typeof (parsed as PublicUser).email === 'string' && !('pbToken' in parsed)) {
+      return { user: parsed as PublicUser, pbToken: null, pbUserId: null }
+    }
+    return parsed as LocalSession
   } catch {
     return null
   }
