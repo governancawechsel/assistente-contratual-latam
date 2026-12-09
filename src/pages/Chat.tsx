@@ -8,7 +8,8 @@ import type { DisplayMessage } from '@/lib/skipAi'
 import { toast } from 'sonner'
 
 export default function Chat() {
-  const { conversationId } = useParams<{ conversationId: string }>()
+  // A rota é /chat/:id — o parâmetro é "id", não "conversationId".
+  const { id: conversationId } = useParams<{ id: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const { pocketbaseIdentity } = useAuth()
   const navigate = useNavigate()

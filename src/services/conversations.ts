@@ -72,7 +72,9 @@ export async function appendMessage(
   content: string,
   seq: number,
 ): Promise<ChatMessageRow> {
-  return pb.collection('chat_messages').create({ conversationId, role, content, seq })
+  return pb
+    .collection('chat_messages')
+    .create({ conversation_id: conversationId, role, content, seq })
 }
 
 export interface SendAgentMessageInput {

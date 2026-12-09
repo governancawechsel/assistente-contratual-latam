@@ -20,24 +20,25 @@ routerAdd('POST', '/backend/v1/identity/bridge', (e) => {
   }
 
   try {
+    // Em pb_hooks o app vem no evento (e.app) — não existe como global.
     let record
     try {
-      record = app.findAuthRecordByEmail('_pb_users_auth_', email)
+      record = e.app.findAuthRecordByEmail('_pb_users_auth_', email)
     } catch (_) {
       record = null
     }
 
     if (!record) {
-      const users = app.findCollectionByNameOrId('_pb_users_auth_')
+      const users = e.app.findCollectionByNameOrId('_pb_users_auth_')
       record = new Record(users)
       record.setEmail(email)
       record.setPassword($security.randomString(24))
       record.setVerified(true)
       if (name) record.set('name', name)
-      app.save(record)
+      e.app.save(record)
     } else if (name && record.getString('name') !== name) {
       record.set('name', name)
-      app.save(record)
+      e.app.save(record)
     }
 
     const token = record.newAuthToken()
