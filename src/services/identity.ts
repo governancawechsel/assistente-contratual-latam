@@ -16,7 +16,26 @@ export interface PocketbaseIdentity {
   pbUserId: string
 }
 
-export async function ensurePocketbaseIdentity(user: {
+// Chamadas simultâneas para o MESMO usuário compartilham uma promessa: os dois
+// efeitos do use-auth disparam juntos no mount e, sem isso, os dois POSTs
+// correm para criar o espelho e um deles falha com "email must be unique".
+const inFlight = new Map<string, Promise<PocketbaseIdentity>>()
+
+export function ensurePocketbaseIdentity(user: {
+  id: string
+  email: string
+  name: string
+}): Promise<PocketbaseIdentity> {
+  const existing = inFlight.get(user.id)
+  if (existing) return existing
+  const promise = ensurePocketbaseIdentityOnce(user).finally(() => {
+    inFlight.delete(user.id)
+  })
+  inFlight.set(user.id, promise)
+  return promise
+}
+
+async function ensurePocketbaseIdentityOnce(user: {
   id: string
   email: string
   name: string
