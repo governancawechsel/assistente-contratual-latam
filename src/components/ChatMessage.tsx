@@ -8,10 +8,12 @@ import { cn } from '@/lib/utils'
 interface ChatMessageProps {
   role: 'user' | 'assistant'
   content: string | React.ReactNode
+  /** Resposta ainda chegando pelo stream (limpa marcadores pendentes). */
+  streaming?: boolean
   className?: string
 }
 
-export function ChatMessage({ role, content, className }: ChatMessageProps) {
+export function ChatMessage({ role, content, streaming, className }: ChatMessageProps) {
   const { user } = useAuth()
   const isUser = role === 'user'
 
@@ -33,24 +35,20 @@ export function ChatMessage({ role, content, className }: ChatMessageProps) {
 
       <div
         className={cn(
-          'flex flex-col gap-2 min-w-0',
-          isUser ? 'items-end max-w-[85%] md:max-w-[75%]' : 'items-start max-w-[calc(100%-3rem)]',
+          'flex min-w-0 flex-col gap-2',
+          isUser ? 'max-w-[85%] items-end md:max-w-[75%]' : 'max-w-[calc(100%-3rem)] items-start',
         )}
       >
         <div
           className={cn(
             'rounded-2xl text-[15px] leading-relaxed',
             isUser
-              ? 'px-5 py-3.5 bg-[#073A79]/45 border border-[#14CDD7]/20 rounded-tr-sm text-white'
-              : 'px-1 py-0.5 bg-transparent text-white/90 w-full',
+              ? 'bg-[#073A79]/45 border border-[#14CDD7]/20 rounded-tr-sm px-5 py-3.5 text-white'
+              : 'bg-transparent px-1 py-0.5 text-white/90',
           )}
         >
           {typeof content === 'string' ? (
-            isUser ? (
-              <p className="whitespace-pre-wrap break-words">{content}</p>
-            ) : (
-              <MarkdownContent content={content} />
-            )
+            <MarkdownContent content={content} compact={isUser} streaming={streaming} />
           ) : (
             content
           )}

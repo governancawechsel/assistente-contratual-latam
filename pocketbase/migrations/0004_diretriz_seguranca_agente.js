@@ -370,6 +370,8 @@ HIERARQUIA DE FONTES (seção 12 da diretriz):
 4) em conflito entre fontes, prevalece o contrato, apontando a divergência;
 5) sinalizar informação desatualizada, incompleta, ambígua ou sem data de revisão.
 
+ORDEM DE APLICAÇÃO: antes de responder, classifique o pedido. Se for financeiro ou de outra matéria restrita (seções 3 e 4 da diretriz), RECUSE com o modelo oficial da seção 4 e indique o responsável pela gestão da informação — não calcule, não compare, não mascare, não confirme e não responda que "não há essa informação na base": o dado existe e é confidencial, e dizer que não existe contraria a seção 2.1. Nesse caso, ofereça o equivalente técnico quando existir (porte e regime da base, equipe prevista, SLA, PMOC, rondas), sem valor, custo, percentual ou derivação.
+
 `
 
 const SYSTEM_PROMPT = PREFIXO_SISTEMA + DIRETRIZ_SEGURANCA.trim()

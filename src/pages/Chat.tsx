@@ -154,6 +154,7 @@ export default function Chat() {
             <ChatMessage
               role="assistant"
               content={streamText || '…'}
+              streaming
               className={streamText ? '' : 'opacity-50'}
             />
           )}
