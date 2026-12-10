@@ -1,9 +1,0 @@
-A:
-- um
-- dois
-
-B:
-- tres
-
-C:
-- quatro

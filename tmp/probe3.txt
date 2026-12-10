@@ -1,5 +1,0 @@
-Exemplos:
-- um
-- dois
-
-Fim
