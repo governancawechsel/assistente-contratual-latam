@@ -1,30 +1,37 @@
 /// <reference path="../pb_data/types.d.ts" />
-// Teste 2: fontes JSON (Wikipedia PT e DuckDuckGo Instant Answer).
-routerAdd('GET', '/backend/v1/_t2', (e) => {
-  const out = { provas: [] }
+// Teste 3: busca em enciclopédia + resultados gerais da web (HTML) e leitura de página.
+routerAdd('GET', '/backend/v1/_t3', (e) => {
+  const q = e.requestInfo().query?.q || 'facilities management'
+  const out = { q: q, provas: [] }
 
-  function prova(nome, url) {
-    const r = { nome: nome, url: url }
+  function prova(nome, url, html) {
+    const r = { nome: nome }
     try {
       const res = $http.send({
         url: url,
         method: 'GET',
-        timeout: 12,
+        timeout: 15,
         headers: {
-          'User-Agent': 'AssistenteContratual/1.0 (governanca@wechsel.com.br)',
-          Accept: 'application/json',
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36',
+          Accept: html ? 'text/html,application/xhtml+xml' : 'application/json',
+          'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8',
         },
       })
       r.status = res.statusCode
-      try {
+      if (!html) {
         r.jsonOk = !!res.json
-        const j = res.json
-        if (j && j.query && j.query.search) r.titulos = j.query.search.length
-        if (j && j.query && j.query.pages) r.paginas = Object.keys(j.query.pages).length
-        if (j && j.AbstractText !== undefined) r.temResumo = String(j.AbstractText).length
-        if (j && j.Heading) r.heading = String(j.Heading).slice(0, 60)
-      } catch (err) {
-        r.jsonErro = String(err)
+        if (res.json && res.json.query && res.json.query.search) r.n = res.json.query.search.length
+      } else {
+        let txt = ''
+        try {
+          txt = new TextDecoder('utf-8').decode(res.body)
+        } catch (err) {
+          txt = 'decode: ' + String(err)
+        }
+        r.tamanho = txt.length
+        r.amostra = txt.slice(0, 200)
+        r.temResultado = txt.indexOf('result') >= 0
       }
     } catch (err) {
       r.erro = String(err)
@@ -33,14 +40,13 @@ routerAdd('GET', '/backend/v1/_t2', (e) => {
   }
 
   prova(
-    'wiki-busca',
-    'https://pt.wikipedia.org/w/api.php?action=query&list=search&srsearch=facilities&format=json&srlimit=3',
+    'wiki',
+    'https://pt.wikipedia.org/w/api.php?action=query&list=search&srsearch=' +
+      encodeURIComponent(q) +
+      '&format=json&srlimit=3',
   )
-  prova(
-    'wiki-extrato',
-    'https://pt.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&titles=Facilities&format=json',
-  )
-  prova('ddg', 'https://api.duckduckgo.com/?q=facilities&format=json&no_html=1&skip_disambig=1')
+  prova('ddg-html', 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q), true)
+  prova('lite', 'https://lite.duckduckgo.com/lite/?q=' + encodeURIComponent(q), true)
 
   return e.json(200, out)
 })
