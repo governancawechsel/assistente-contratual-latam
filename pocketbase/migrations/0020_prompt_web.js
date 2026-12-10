@@ -159,6 +159,10 @@ migrate(
   (app) => {
     $ai.agents.define(app, {
       slug: 'assistente-contratual',
+      name: 'Assistente Contratual Wechsel × LATAM',
+      description:
+        'Assistente de consultas sobre o escopo técnico do contrato de manutenção predial Wechsel - LATAM, com a diretriz mestra de segurança da informação e acesso a conhecimento público para temas gerais.',
+      tier: 'reasoning',
       systemPrompt: SYSTEM_PROMPT,
     })
   },
