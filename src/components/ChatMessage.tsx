@@ -11,16 +11,18 @@ interface ChatMessageProps {
   /** Resposta ainda chegando pelo stream (limpa marcadores pendentes). */
   streaming?: boolean
   className?: string
+  /** Ações da mensagem (copiar/editar), exibidas abaixo da bolha. */
+  actions?: React.ReactNode
 }
 
-export function ChatMessage({ role, content, streaming, className }: ChatMessageProps) {
+export function ChatMessage({ role, content, streaming, className, actions }: ChatMessageProps) {
   const { user } = useAuth()
   const isUser = role === 'user'
 
   return (
     <div
       className={cn(
-        'flex w-full gap-4 max-w-4xl animate-slide-up-fade',
+        'group flex w-full gap-4 max-w-4xl animate-slide-up-fade',
         isUser ? 'justify-end' : 'justify-start',
         className,
       )}
@@ -53,6 +55,7 @@ export function ChatMessage({ role, content, streaming, className }: ChatMessage
             content
           )}
         </div>
+        {actions}
       </div>
 
       {isUser && (

@@ -2,8 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { ChatInput } from '@/components/ChatInput'
 import { ChatMessage } from '@/components/ChatMessage'
+import { ChatMessageActions } from '@/components/ChatMessageActions'
+import { ChatMessageEditor } from '@/components/ChatMessageEditor'
 import { useAuth } from '@/hooks/use-auth'
-import { listMessages, sendAgentMessage, type Conversation } from '@/services/conversations'
+import {
+  editLastUserMessage,
+  listMessages,
+  sendAgentMessage,
+  type Conversation,
+} from '@/services/conversations'
 import type { DisplayMessage } from '@/lib/skipAi'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
@@ -22,6 +29,8 @@ export default function Chat() {
   const [streaming, setStreaming] = useState(false)
   const [streamText, setStreamText] = useState('')
   const [input, setInput] = useState(draft)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editText, setEditText] = useState('')
   const abortRef = useRef<AbortController | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
 
@@ -102,6 +111,10 @@ export default function Chat() {
         },
       ])
       setConversation(result.conversation)
+      // Recarrega para trocar os ids temporários pelos ids reais persistidos.
+      listMessages(result.conversation.id)
+        .then(setMessages)
+        .catch(() => {})
       if (isNew) navigate(`/chat/${result.conversation.id}`, { replace: true })
     } catch (err) {
       setMessages((prev) => prev.filter((m) => m.id !== localId))
@@ -120,7 +133,63 @@ export default function Chat() {
     abortRef.current?.abort()
   }, [])
 
+  // Edita o último prompt do usuário: substitui a bolha, descarta a resposta
+  // seguinte e regenera a resposta do agente na mesma thread.
+  const handleEditConfirm = async () => {
+    const text = editText.trim()
+    if (!editingId || !text || streaming || !conversation) return
+    const snapshot = messages
+    const idx = snapshot.findIndex((m) => m.id === editingId)
+    if (idx < 0) return
+    const edited: DisplayMessage = { ...snapshot[idx], content: text }
+
+    setEditingId(null)
+    setEditText('')
+    setMessages([...snapshot.slice(0, idx), edited])
+    setStreaming(true)
+    setStreamText('')
+    abortRef.current = new AbortController()
+
+    try {
+      const result = await editLastUserMessage({
+        conversation,
+        newText: text,
+        onChunk: (_delta, acc) => setStreamText(acc),
+        signal: abortRef.current.signal,
+      })
+      setConversation(result.conversation)
+      setMessages([
+        ...snapshot.slice(0, idx),
+        edited,
+        {
+          id: `assistant-edited-${Date.now()}`,
+          role: 'assistant',
+          content: result.assistantContent,
+          created: new Date().toISOString(),
+        },
+      ])
+      listMessages(result.conversation.id)
+        .then(setMessages)
+        .catch(() => {})
+    } catch (err) {
+      setMessages(snapshot) // nada foi alterado no banco se o agente falhou
+      const message =
+        err instanceof Error ? err.message : 'Falha ao regenerar a resposta. Tente novamente.'
+      toast.error(message)
+    } finally {
+      setStreaming(false)
+      setStreamText('')
+      abortRef.current = null
+    }
+  }
+
   const showEmptyState = !loading && messages.length === 0 && !streaming
+
+  let lastUserIndex = -1
+  messages.forEach((m, i) => {
+    if (m.role === 'user') lastUserIndex = i
+  })
+  const canEdit = !!conversation && !isNew && !streaming
 
   return (
     <div className="flex flex-col h-full relative">
@@ -146,9 +215,44 @@ export default function Chat() {
             </div>
           )}
 
-          {messages.map((message) => (
-            <ChatMessage key={message.id} role={message.role} content={message.content} />
-          ))}
+          {messages.map((message, index) => {
+            const isEditing = editingId === message.id
+            const isUser = message.role === 'user'
+            const editable = isUser && index === lastUserIndex && canEdit
+            return (
+              <ChatMessage
+                key={message.id}
+                role={message.role}
+                content={
+                  isEditing ? (
+                    <ChatMessageEditor
+                      value={editText}
+                      onValueChange={setEditText}
+                      onConfirm={handleEditConfirm}
+                      onCancel={() => setEditingId(null)}
+                    />
+                  ) : (
+                    message.content
+                  )
+                }
+                actions={
+                  isEditing ? null : (
+                    <ChatMessageActions
+                      copyText={message.content}
+                      onEdit={
+                        editable
+                          ? () => {
+                              setEditingId(message.id)
+                              setEditText(message.content)
+                            }
+                          : undefined
+                      }
+                    />
+                  )
+                }
+              />
+            )
+          })}
 
           {streaming && (
             <ChatMessage

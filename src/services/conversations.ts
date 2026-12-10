@@ -88,6 +88,43 @@ export async function appendMessage(
     .create({ conversation_id: conversationId, role, content, seq })
 }
 
+/**
+ * Chamada ao agente nativo em streaming. Na primeira vez NÃO envia conversation_id
+ * (o runtime gera o id real); depois envia o agent_conversation_id salvo.
+ */
+async function runAgentTurn(
+  message: string,
+  agentConversationId: string | null,
+  signal: AbortSignal | undefined,
+  onChunk: (deltaText: string, accumulatedText: string) => void,
+): Promise<{ content: string; resolvedAgentId: string }> {
+  let assistantContent = ''
+  const res = await fetch(`${import.meta.env.VITE_POCKETBASE_URL}/backend/v1/agent/chat`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: pb.authStore.token,
+    },
+    body: JSON.stringify({ message, conversation_id: agentConversationId }),
+    signal,
+  })
+
+  const result = await streamAgentChat(res, {
+    onChunk: (delta, acc) => {
+      assistantContent = acc
+      onChunk(delta, acc)
+    },
+    signal,
+  })
+
+  const content = result.content || assistantContent
+  // O id real da conversa do agente chega no done (result.conversation_id) e
+  // também no header X-Conversation-Id.
+  const resolvedAgentId =
+    result.conversation_id || res.headers.get('X-Conversation-Id') || agentConversationId || ''
+  return { content, resolvedAgentId }
+}
+
 export interface SendAgentMessageInput {
   message: string
   /** Conversa aberta no momento; null = nova conversa. */
@@ -109,9 +146,7 @@ export interface SendAgentMessageResult {
  * Fluxo completo de um turno:
  *  1. cria a conversa se não existir (título = primeira mensagem do usuário);
  *  2. persiste a mensagem do usuário;
- *  3. chama o agente nativo via /backend/v1/agent/chat (SSE) — na primeira vez
- *     SEM conversation_id (o runtime gera o id real e devolve em X-Conversation-Id
- *     / done); nas seguintes envia o agent_conversation_id salvo;
+ *  3. chama o agente nativo via /backend/v1/agent/chat (SSE);
  *  4. persiste a resposta e atualiza a conversa (last_message_at, agent id).
  */
 export async function sendAgentMessage(
@@ -136,36 +171,15 @@ export async function sendAgentMessage(
   await appendMessage(conversation.id, 'user', input.message, nextSeq + 1)
   await touchConversation(conversation, conversation.title || deriveTitle(input.message))
 
-  // O agente mantém o próprio histórico por conversa — não reenviamos o transcript.
-  // O id que vai pro agente é o DELE (agent_conversation_id), nunca o do
-  // espelho — o runtime gera os próprios ids e rejeita os nossos (404 "conversation not found").
+  // O id que vai pro agente é o DELE (agent_conversation_id), nunca o do espelho.
   const agentConversationId = conversation.agent_conversation_id || null
+  const { content: assistantContent, resolvedAgentId } = await runAgentTurn(
+    input.message,
+    agentConversationId,
+    input.signal,
+    input.onChunk,
+  )
 
-  let assistantContent = ''
-  const res = await fetch(`${import.meta.env.VITE_POCKETBASE_URL}/backend/v1/agent/chat`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: pb.authStore.token,
-    },
-    body: JSON.stringify({ message: input.message, conversation_id: agentConversationId }),
-    signal: input.signal,
-  })
-
-  const result = await streamAgentChat(res, {
-    onChunk: (delta, acc) => {
-      assistantContent = acc
-      input.onChunk(delta, acc)
-    },
-    signal: input.signal,
-  })
-
-  assistantContent = result.content || assistantContent
-
-  // O id real da conversa do agente chega no done (result.conversation_id) e
-  // também no header X-Conversation-Id — persiste no espelho para os próximos turnos.
-  const resolvedAgentId =
-    result.conversation_id || res.headers.get('X-Conversation-Id') || agentConversationId || ''
   if (resolvedAgentId && resolvedAgentId !== conversation.agent_conversation_id) {
     const updated = await touchConversation(conversation)
     conversation = { ...updated, agent_conversation_id: resolvedAgentId }
@@ -180,4 +194,61 @@ export async function sendAgentMessage(
     userSeq: nextSeq + 1,
     assistantSeq: nextSeq + 2,
   }
+}
+
+export interface EditLastUserMessageInput {
+  /** Conversa persistida cujo último prompt do usuário será editado. */
+  conversation: Conversation
+  /** Novo texto do último prompt do usuário. */
+  newText: string
+  onChunk: (deltaText: string, accumulatedText: string) => void
+  signal?: AbortSignal
+}
+
+export interface EditLastUserMessageResult {
+  conversation: Conversation
+  assistantContent: string
+}
+
+/**
+ * Edita o ÚLTIMO prompt do usuário e regenera a resposta do agente:
+ *  1. chama o agente com o novo texto (mesma thread: agent_conversation_id);
+ *  2. só se a resposta chegou, atualiza a mensagem do usuário, apaga as
+ *     mensagens posteriores a ela (resposta antiga) e grava a nova resposta.
+ * Se o agente falhar, nada é alterado no banco.
+ */
+export async function editLastUserMessage(
+  input: EditLastUserMessageInput,
+): Promise<EditLastUserMessageResult> {
+  const { conversation } = input
+  const rows = await pb.collection('chat_messages').getFullList<ChatMessageRow>({
+    filter: `conversation_id = "${conversation.id}"`,
+    sort: 'seq',
+  })
+
+  let lastUser: ChatMessageRow | undefined
+  for (const row of rows) {
+    if (row.role === 'user') lastUser = row
+  }
+  if (!lastUser) throw new Error('Não há mensagem sua para editar.')
+  const userSeq = Number(lastUser.seq)
+
+  const { content: assistantContent, resolvedAgentId } = await runAgentTurn(
+    input.newText,
+    conversation.agent_conversation_id || null,
+    input.signal,
+    input.onChunk,
+  )
+
+  await pb.collection('chat_messages').update(lastUser.id, { content: input.newText })
+  const stale = rows.filter((row) => Number(row.seq) > userSeq)
+  await Promise.all(stale.map((row) => pb.collection('chat_messages').delete(row.id)))
+  await appendMessage(conversation.id, 'assistant', assistantContent, userSeq + 1)
+
+  let updated = await touchConversation(conversation)
+  if (resolvedAgentId && resolvedAgentId !== conversation.agent_conversation_id) {
+    updated = { ...updated, agent_conversation_id: resolvedAgentId }
+  }
+
+  return { conversation: updated, assistantContent }
 }
