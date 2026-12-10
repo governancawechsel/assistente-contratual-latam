@@ -1,10 +1,23 @@
 /// <reference path="../pb_data/types.d.ts" />
-// Teste 3: busca em enciclopédia + resultados gerais da web (HTML) e leitura de página.
-routerAdd('GET', '/backend/v1/_t3', (e) => {
+// Teste 4: decodificação correta do corpo e fontes gerais alternativas.
+routerAdd('GET', '/backend/v1/_t4', (e) => {
   const q = e.requestInfo().query?.q || 'facilities management'
   const out = { q: q, provas: [] }
 
-  function prova(nome, url, html) {
+  function decodifica(res) {
+    try {
+      if (res.body && typeof res.body === 'object' && res.body.length !== undefined) {
+        const bytes = new Uint8Array(res.body.length)
+        for (let i = 0; i < res.body.length; i++) bytes[i] = res.body[i]
+        return new TextDecoder('utf-8').decode(bytes)
+      }
+      return String(res.body)
+    } catch (err) {
+      return 'ERRO: ' + String(err)
+    }
+  }
+
+  function prova(nome, url, tipo) {
     const r = { nome: nome }
     try {
       const res = $http.send({
@@ -14,39 +27,29 @@ routerAdd('GET', '/backend/v1/_t3', (e) => {
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36',
-          Accept: html ? 'text/html,application/xhtml+xml' : 'application/json',
-          'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8',
+          Accept: tipo === 'html' ? 'text/html,application/xhtml+xml' : 'application/json',
+          'Accept-Language': 'pt-BR,pt;q=0.9',
         },
       })
       r.status = res.statusCode
-      if (!html) {
-        r.jsonOk = !!res.json
-        if (res.json && res.json.query && res.json.query.search) r.n = res.json.query.search.length
-      } else {
-        let txt = ''
-        try {
-          txt = new TextDecoder('utf-8').decode(res.body)
-        } catch (err) {
-          txt = 'decode: ' + String(err)
-        }
-        r.tamanho = txt.length
-        r.amostra = txt.slice(0, 200)
-        r.temResultado = txt.indexOf('result') >= 0
-      }
+      const txt = decodifica(res)
+      r.tamanho = txt.length
+      r.amostra = txt.slice(0, 160)
     } catch (err) {
       r.erro = String(err)
     }
     out.provas.push(r)
   }
 
+  prova('ddg-html', 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q), 'html')
+  prova('lite', 'https://lite.duckduckgo.com/lite/?q=' + encodeURIComponent(q), 'html')
   prova(
     'wiki',
     'https://pt.wikipedia.org/w/api.php?action=query&list=search&srsearch=' +
       encodeURIComponent(q) +
       '&format=json&srlimit=3',
+    'json',
   )
-  prova('ddg-html', 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q), true)
-  prova('lite', 'https://lite.duckduckgo.com/lite/?q=' + encodeURIComponent(q), true)
 
   return e.json(200, out)
 })
