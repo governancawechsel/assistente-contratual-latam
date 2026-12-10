@@ -12,19 +12,25 @@
  *
  * Só APIs JSON: corpo HTML grande derruba o processo do backend ao decodificar.
  * O PocketBase executa callbacks em VM separado, então toda a lógica fica
- * dentro do handler (nada no escopo de topo).
+ * dentro do handler.
  */
+
+// GET /backend/v1/_web?q=...  → mostra o contexto que seria injetado
 routerAdd('GET', '/backend/v1/_web', (e) => {
   const UA =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36'
-  const LIMITE = 2600
+  const LIMITE = 2400
 
-  const q = e.requestInfo().query?.q || 'o que é facilities'
+  const q = e.requestInfo().query?.q || 'facilities'
+  const nativo = e.requestInfo().query?.nativo === '1'
 
-  const limpar = function (s) {
+  const semAcento = function (s) {
     return String(s || '')
-      .replace(/\\s+/g, ' ')
-      .trim()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+  }
+  const limpar = function (s) {
+    return semAcento(s).replace(/\s+/g, ' ').trim()
   }
 
   const buscarJson = function (url, seg) {
@@ -46,18 +52,81 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     }
   }
 
+  // Busca títulos; devolve [{titulo, trecho, score}]
   const wikiBuscar = function (idioma, termo, limite) {
     const url =
       'https://' +
       idioma +
       '.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=' +
-      (limite || 2) +
+      (limite || 4) +
       '&srsearch=' +
       encodeURIComponent(termo)
     const j = buscarJson(url, 10)
     if (!j || !j.query || !j.query.search) return []
+
+    // Palavras da pergunta, sem palavras vazias, para pontuar o resultado.
+    const ignore = {
+      o: 1,
+      a: 1,
+      os: 1,
+      as: 1,
+      de: 1,
+      da: 1,
+      do: 1,
+      das: 1,
+      dos: 1,
+      e: 1,
+      em: 1,
+      no: 1,
+      na: 1,
+      que: 1,
+      um: 1,
+      uma: 1,
+      para: 1,
+      por: 1,
+      com: 1,
+      se: 1,
+      ao: 1,
+      aos: 1,
+      como: 1,
+      qual: 1,
+      quais: 1,
+      e: 1,
+      the: 1,
+      of: 1,
+      what: 1,
+      is: 1,
+      a: 1,
+      an: 1,
+      to: 1,
+    }
+    const palavras = []
+    const partes = limpar(termo).toLowerCase().split(' ')
+    for (let i = 0; i < partes.length; i++) {
+      const p = partes[i]
+      if (p.length >= 3 && !ignore[p]) palavras.push(p)
+    }
+
     const saida = []
-    for (let i = 0; i < j.query.search.length; i++) saida.push(j.query.search[i].title)
+    for (let i = 0; i < j.query.search.length; i++) {
+      const item = j.query.search[i]
+      const titulo = String(item.title || '')
+      const trecho = limpar(String(item.snippet || '').replace(/<[^>]*>/g, ''))
+      const alvo = limpar(titulo + ' ' + trecho).toLowerCase()
+      let acertos = 0
+      for (let k = 0; k < palavras.length; k++) {
+        if (alvo.indexOf(palavras[k]) >= 0) acertos++
+      }
+      // Peso maior quando a palavra aparece no título do artigo.
+      const tituloMin = limpar(titulo).toLowerCase()
+      for (let k = 0; k < palavras.length; k++) {
+        if (tituloMin.indexOf(palavras[k]) >= 0) acertos += 2
+      }
+      saida.push({ titulo: titulo, trecho: trecho, score: acertos, palavras: palavras.length })
+    }
+    saida.sort(function (a, b) {
+      return b.score - a.score
+    })
     return saida
   }
 
@@ -90,39 +159,58 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     return { titulo: j.Heading || termo, texto: texto, fonte: j.AbstractSource || '' }
   }
 
-  const termo = limpar(q).slice(0, 220)
+  // Cache em memória do processo (evita repetir a mesma busca na mesma pergunta).
+  const termo = limpar(q).slice(0, 200)
+
+  // 1) Tenta português e, se não houver bom casamento, inglês.
+  let achados = wikiBuscar('pt', termo, 4)
+  let idioma = 'pt'
+
+  const melhor = achados.length > 0 ? achados[0].score : 0
+  const precisaMais = achados.length === 0 || melhor === 0
+
+  if (precisaMais) {
+    const en = wikiBuscar('en', termo, 4)
+    if (en.length > 0 && (en[0].score > melhor || achados.length === 0)) {
+      achados = en
+      idioma = 'en'
+    }
+  }
+
   const blocos = []
   let total = 0
-
   const adicionar = function (rotulo, texto, fonte) {
     const t = limpar(texto)
     if (!t || t.length < 40) return
     const espaco = LIMITE - total
-    if (espaco < 120) return
-    const trecho = t.length > espaco - 60 ? t.slice(0, espaco - 60).trim() + '…' : t
+    if (espaco < 150) return
+    const trecho = t.length > espaco - 70 ? t.slice(0, espaco - 70).trim() + '…' : t
     blocos.push('- ' + rotulo + (fonte ? ' (' + fonte + ')' : '') + ': ' + trecho)
-    total += trecho.length + rotulo.length + 8
+    total += trecho.length + rotulo.length + 10
   }
 
-  const titulosPt = wikiBuscar('pt', termo, 2)
-  if (titulosPt.length > 0) {
-    const extratosPt = wikiExtratos('pt', titulosPt.slice(0, 1))
-    for (let i = 0; i < extratosPt.length; i++) {
-      adicionar(extratosPt[i].titulo, extratosPt[i].texto, 'Wikipédia')
+  // Usa até dois artigos com melhor pontuação.
+  const escolhidos = []
+  for (let i = 0; i < achados.length && escolhidos.length < 2; i++) {
+    if (achados[i].score > 0) escolhidos.push(achados[i].titulo)
+  }
+  if (escolhidos.length === 0 && achados.length > 0) escolhidos.push(achados[0].titulo)
+
+  if (escolhidos.length > 0) {
+    const extratos = wikiExtratos(idioma, escolhidos)
+    for (let i = 0; i < extratos.length; i++) {
+      adicionar(
+        extratos[i].titulo,
+        extratos[i].texto,
+        idioma === 'pt' ? 'Wikipédia' : 'Wikipédia (en)',
+      )
     }
   }
 
-  const d = ddg(termo)
-  if (d) adicionar(d.titulo, d.texto, d.fonte || 'DuckDuckGo')
-
+  // Se ainda não há nada útil, tenta a definição curta do DuckDuckGo.
   if (blocos.length === 0) {
-    const titulosEn = wikiBuscar('en', termo, 2)
-    if (titulosEn.length > 0) {
-      const extratosEn = wikiExtratos('en', titulosEn.slice(0, 1))
-      for (let i = 0; i < extratosEn.length; i++) {
-        adicionar(extratosEn[i].titulo, extratosEn[i].texto, 'Wikipédia (en)')
-      }
-    }
+    const d = ddg(termo)
+    if (d) adicionar(d.titulo, d.texto, d.fonte || 'DuckDuckGo')
   }
 
   const contexto =
@@ -132,5 +220,12 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
         blocos.join('\n') +
         '\nFIM DO CONTEXTO DA WEB.'
 
-  return e.json(200, { pergunta: q, tamanho: contexto.length, contexto: contexto })
+  return e.json(200, {
+    pergunta: q,
+    idioma: idioma,
+    candidatos: achados.length,
+    escolhidos: escolhidos,
+    tamanho: contexto.length,
+    contexto: contexto,
+  })
 })
