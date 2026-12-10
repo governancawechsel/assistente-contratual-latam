@@ -124,7 +124,7 @@ export default function Chat() {
 
   return (
     <div className="flex flex-col h-full relative">
-      <div className="flex-1 overflow-y-auto px-4 md:px-8 pb-40 pt-4">
+      <div className="flex-1 overflow-y-auto px-4 md:px-8 pb-60 pt-6">
         <div className="max-w-3xl mx-auto space-y-8">
           {loading && (
             <div
@@ -162,7 +162,7 @@ export default function Chat() {
         </div>
       </div>
 
-      <div className="absolute bottom-0 left-0 right-0 p-4 md:p-6 bg-gradient-to-t from-[#001336] via-[#001336]/95 to-transparent pointer-events-none">
+      <div className="absolute bottom-0 left-0 right-0 px-4 md:px-8 pt-10 pb-5 md:pb-7 bg-gradient-to-t from-[#001336] via-[#001336]/95 to-transparent pointer-events-none">
         <div className="max-w-3xl mx-auto relative pointer-events-auto">
           <ChatInput
             className="shadow-2xl shadow-black/40"
