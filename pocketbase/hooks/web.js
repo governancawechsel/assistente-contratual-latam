@@ -183,10 +183,12 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     }
   }
 
-  // Descarta artigo sem nenhum casamento: melhor não citar do que citar errado.
+  // Só aceita artigo com casamento forte: no mínimo 2 acertos e ao menos
+  // metade das palavras da pergunta. Melhor não citar do que citar errado.
+  const minimo = Math.max(2, Math.ceil(palavras.length / 2))
   const escolhidos = []
   for (let i = 0; i < achados.length && escolhidos.length < 2; i++) {
-    if (achados[i].score > 0) escolhidos.push(achados[i].titulo)
+    if (achados[i].score >= minimo) escolhidos.push(achados[i].titulo)
   }
 
   const blocos = []
