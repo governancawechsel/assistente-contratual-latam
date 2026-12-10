@@ -101,3 +101,226 @@
     animation: slide-up-fade 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 }
+
+/* ============================================================
+   Tipografia das respostas do agente (Markdown)
+   Identidade Wechsel: Inter no corpo, Outfit nos títulos,
+   filete ciano, código em azul profundo e tabelas com cabeçalho violeta.
+   ============================================================ */
+@layer components {
+  .md-body {
+    @apply text-[15px] leading-[1.75] text-white/85 break-words;
+    max-width: 68ch;
+  }
+
+  .md-body--compact {
+    @apply text-[15px] leading-relaxed text-white;
+  }
+
+  /* Fluxo vertical: respiro entre blocos, sem margem dobrada */
+  .md-body > * + * {
+    margin-top: 0.85rem;
+  }
+
+  .md-body p {
+    margin: 0;
+  }
+
+  /* Títulos com hierarquia real de tamanho/peso e respiro acima */
+  .md-body h1,
+  .md-body h2,
+  .md-body h3,
+  .md-body h4 {
+    @apply font-display font-semibold text-white;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  .md-body > h1:first-child,
+  .md-body > h2:first-child,
+  .md-body > h3:first-child,
+  .md-body > h4:first-child {
+    margin-top: 0;
+  }
+
+  .md-body h1 {
+    @apply text-[26px] md:text-[28px];
+    margin-top: 1.9rem;
+    margin-bottom: 0.6rem;
+    padding-bottom: 0.4rem;
+    background-image: linear-gradient(
+      100deg,
+      rgba(20, 205, 215, 0.75) 0%,
+      rgba(59, 17, 141, 0.45) 45%,
+      rgba(204, 242, 36, 0) 100%
+    );
+    background-repeat: no-repeat;
+    background-position: bottom left;
+    background-size: 100% 1px;
+  }
+
+  .md-body h2 {
+    @apply text-[20px] md:text-[21px];
+    margin-top: 1.7rem;
+    margin-bottom: 0.45rem;
+    padding-left: 0.7rem;
+    border-left: 3px solid rgba(20, 205, 215, 0.7);
+  }
+
+  .md-body h3 {
+    @apply text-[17px];
+    margin-top: 1.35rem;
+    margin-bottom: 0.3rem;
+    color: #7fe7ee;
+  }
+
+  .md-body h4 {
+    @apply text-[15px] uppercase tracking-[0.12em] text-white/70;
+    margin-top: 1.2rem;
+    margin-bottom: 0.25rem;
+  }
+
+  /* Ênfase */
+  .md-body strong {
+    @apply font-semibold text-white;
+  }
+
+  .md-body em {
+    @apply italic text-white/95;
+  }
+
+  .md-body del {
+    @apply text-white/45 line-through;
+  }
+
+  /* Listas */
+  .md-body ul,
+  .md-body ol {
+    margin: 0;
+    padding-left: 1.35rem;
+  }
+
+  .md-body ul {
+    @apply list-disc;
+  }
+
+  .md-body ol {
+    @apply list-decimal;
+  }
+
+  .md-body li {
+    margin-top: 0.35rem;
+    padding-left: 0.15rem;
+  }
+
+  .md-body li::marker {
+    color: rgba(20, 205, 215, 0.85);
+  }
+
+  .md-body li > ul,
+  .md-body li > ol {
+    margin-top: 0.3rem;
+  }
+
+  .md-body li > p {
+    margin: 0;
+  }
+
+  /* Lista de tarefas (GFM) */
+  .md-body li.task-list-item {
+    @apply -ml-5 flex list-none items-start gap-2 pl-0;
+  }
+
+  .md-body input[type='checkbox'] {
+    @apply mt-[0.45em] accent-[#14CDD7];
+  }
+
+  /* Citação */
+  .md-body blockquote {
+    @apply italic text-white/70;
+    margin: 1rem 0;
+    padding: 0.15rem 0 0.15rem 1rem;
+    border-left: 3px solid rgba(59, 17, 141, 0.85);
+  }
+
+  .md-body blockquote > * + * {
+    margin-top: 0.6rem;
+  }
+
+  /* Código */
+  .md-body code {
+    @apply rounded-md px-1.5 py-0.5 text-[0.87em];
+    font-family: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, monospace;
+    color: #cdf7fa;
+    background: rgba(20, 205, 215, 0.12);
+    border: 1px solid rgba(20, 205, 215, 0.18);
+  }
+
+  .md-body pre {
+    @apply overflow-x-auto rounded-xl p-4 text-[13px] leading-relaxed;
+    background: rgba(7, 58, 121, 0.35);
+    border: 1px solid rgba(20, 205, 215, 0.18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+
+  .md-body pre code {
+    @apply border-0 bg-transparent p-0 text-[13px];
+    color: #d7f5f8;
+    white-space: pre;
+  }
+
+  /* Tabelas (GFM) */
+  .md-table-wrap {
+    @apply -mx-1 my-4 overflow-x-auto rounded-xl;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .md-body table {
+    @apply w-full border-collapse text-[14px];
+    min-width: 420px;
+  }
+
+  .md-body thead th {
+    @apply px-3.5 py-2.5 text-left text-[13px] font-semibold text-white;
+    background: rgba(59, 17, 141, 0.55);
+    white-space: nowrap;
+  }
+
+  .md-body tbody td {
+    @apply px-3.5 py-2.5 align-top text-white/80;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .md-body tbody tr:nth-child(even) {
+    background: rgba(255, 255, 255, 0.025);
+  }
+
+  /* Divisores e links */
+  .md-body hr {
+    @apply my-5 h-px border-0;
+    background: linear-gradient(
+      90deg,
+      rgba(20, 205, 215, 0.5),
+      rgba(59, 17, 141, 0.3),
+      transparent
+    );
+  }
+
+  .md-body a {
+    @apply font-medium text-[#7FE7EE] underline decoration-[#14CDD7]/40 underline-offset-2;
+    transition:
+      color 0.15s ease,
+      text-decoration-color 0.15s ease;
+  }
+
+  .md-body a:hover {
+    @apply text-[#CCF224];
+    text-decoration-color: rgba(204, 242, 36, 0.6);
+  }
+
+  .md-body img {
+    @apply rounded-xl border border-white/10;
+    max-width: 100%;
+  }
+}

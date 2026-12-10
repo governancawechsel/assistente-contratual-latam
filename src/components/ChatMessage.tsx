@@ -1,5 +1,6 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { WechselMark } from '@/components/WechselLogo'
+import { MarkdownContent } from '@/components/MarkdownContent'
 import { useAuth } from '@/hooks/use-auth'
 import { getUserInitials } from '@/lib/auth-service'
 import { cn } from '@/lib/utils'
@@ -32,19 +33,27 @@ export function ChatMessage({ role, content, className }: ChatMessageProps) {
 
       <div
         className={cn(
-          'flex flex-col gap-2 max-w-[85%] md:max-w-[75%]',
-          isUser ? 'items-end' : 'items-start',
+          'flex flex-col gap-2 min-w-0',
+          isUser ? 'items-end max-w-[85%] md:max-w-[75%]' : 'items-start max-w-[calc(100%-3rem)]',
         )}
       >
         <div
           className={cn(
-            'px-5 py-3.5 rounded-2xl text-[15px] leading-relaxed',
+            'rounded-2xl text-[15px] leading-relaxed',
             isUser
-              ? 'bg-[#073A79]/45 border border-[#14CDD7]/20 rounded-tr-sm text-white'
-              : 'bg-transparent text-white/90',
+              ? 'px-5 py-3.5 bg-[#073A79]/45 border border-[#14CDD7]/20 rounded-tr-sm text-white'
+              : 'px-1 py-0.5 bg-transparent text-white/90 w-full',
           )}
         >
-          {typeof content === 'string' ? <p className="whitespace-pre-wrap">{content}</p> : content}
+          {typeof content === 'string' ? (
+            isUser ? (
+              <p className="whitespace-pre-wrap break-words">{content}</p>
+            ) : (
+              <MarkdownContent content={content} />
+            )
+          ) : (
+            content
+          )}
         </div>
       </div>
 
