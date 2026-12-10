@@ -15,7 +15,7 @@
  * dentro do handler.
  */
 
-// GET /backend/v1/_web?q=...  → mostra o contexto que seria injetado
+// GET /backend/v1/_web?q=...  → mostra o contexto que seria injetado (requer login)
 routerAdd('GET', '/backend/v1/_web', (e) => {
   const q = e.requestInfo().query?.q || 'facilities'
 

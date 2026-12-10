@@ -173,7 +173,8 @@ export default function Chat() {
             onStop={handleStop}
           />
           <p className="text-center text-[11px] text-white/30 mt-3 font-medium tracking-wide">
-            Respostas baseadas no contrato e anexos. Confirme informações sensíveis na fonte.
+            Respostas baseadas no contrato e anexos, com apoio de fontes públicas para temas gerais.
+            Confirme informações sensíveis na fonte.
           </p>
         </div>
       </div>
