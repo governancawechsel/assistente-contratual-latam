@@ -16,6 +16,12 @@
  * este hook consulta fontes públicas e anexa o resultado como CONTEXTO
  * COMPLEMENTAR, logo antes da pergunta.
  *
+ * BASES: as duas listas oficiais vivem na coleção bases_texto e são injetadas
+ * inteiras quando o assunto é base. O PDF de bases é tabela larga: o PDF parte
+ * a tabela em blocos de colunas e o índice de memória embaralha as linhas, então
+ * o RAG devolvia fragmento errado ou dizia não ter o dado. A injeção não depende
+ * do índice.
+ *
  * IMAGENS: quando a pessoa pede para ver algo, este hook também busca fotos no
  * Wikimedia Commons e anexa o Markdown já com a atribuição (autor, licença e
  * página de origem). A licença é conferida AQUI, no código: só entra imagem de
@@ -603,6 +609,66 @@ routerAdd(
     } catch (errWeb) {
       // Falha na busca nunca impede a resposta: segue só com o contrato.
       perguntaEnviada = message
+    }
+
+    // ---- BASES: injeção a partir da coleção ----
+    // Por que existe: o PDF de bases é tabela larga; o PDF parte a tabela em
+    // blocos de colunas e o índice de memória embaralha as linhas. O resultado
+    // era fragmento errado ou "não tenho o dado". Aqui a lista vem inteira da
+    // coleção bases_texto e vai na pergunta, sem depender do índice acertar.
+    try {
+      // Normaliza localmente: a função chave vive dentro do try acima.
+      const chvBases = String(message || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim()
+      const pedeBases =
+        /(base|bases|aeroporto|aeroportos|iata|residente|volante|malha|onde fica|endereco|endereço)/i.test(
+          chvBases + ' ',
+        )
+      if (pedeBases) {
+        // "Contratual" (43) é a base do contrato com a Wechsel; "geral" (72) é a
+        // malha da LATAM. São listas diferentes: quando a pergunta é ampla, vão
+        // as duas, para o modelo não trocar uma pela outra.
+        const querContratuais =
+          /(contrat|wechsel|gestor|porte|cuidamos|cuidada|atendemos|escopo|nosso)/i.test(
+            chvBases + ' ',
+          )
+        const querGerais = /(geral|gerais|latam|todas|malha|brasil|quantas|total)/i.test(
+          chvBases + ' ',
+        )
+        const pedir = []
+        if (querContratuais || !querGerais) pedir.push('contratual')
+        if (querGerais || !querContratuais) pedir.push('geral')
+
+        const partes = []
+        for (let i = 0; i < pedir.length; i++) {
+          const lista = $app.findRecordsByFilter(
+            'bases_texto',
+            'tipo = "' + pedir[i] + '"',
+            '',
+            1,
+            0,
+          )
+          if (lista.length > 0) partes.push(lista[0].getString('conteudo'))
+        }
+
+        if (partes.length > 0) {
+          perguntaEnviada =
+            perguntaEnviada +
+            '\n\n---\nDADOS OFICIAIS DE BASES (listas completas, conferidas na planilha do contrato). ' +
+            'Responda sobre bases usando ESTES dados. Quando a pessoa pedir a lista, transcreva os itens ' +
+            'que ela pediu, sem resumir, sem omitir bases e sem trocar uma lista pela outra — diga qual está usando. ' +
+            'Se a pergunta for por uma base específica, traga todos os campos dela.\n\n' +
+            partes.join('\n\n') +
+            '\n\nFIM DOS DADOS DE BASES.'
+        }
+      }
+    } catch (errBases) {
+      // Falha ao ler a coleção não impede a resposta: segue sem o bloco.
+      $app.logger().error('bases: falha ao ler a coleção', 'erro', String(errBases))
     }
 
     try {
