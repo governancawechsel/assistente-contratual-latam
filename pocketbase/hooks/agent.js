@@ -22,6 +22,12 @@
  * o RAG devolvia fragmento errado ou dizia não ter o dado. A injeção não depende
  * do índice.
  *
+ * CONTEXTO DA CONVERSA: o runtime guarda o histórico desta conversa, mas não o
+ * que a pessoa perguntou em conversas anteriores. Este hook monta o bloco com os
+ * turnos recentes e os assuntos das últimas conversas da mesma pessoa — é o que
+ * permite ao agente resolver "e o endereço?", "a mesma base", "e em Minas?"
+ * sem exigir que o usuário repita o assunto.
+ *
  * IMAGENS: quando a pessoa pede para ver algo, este hook também busca fotos no
  * Wikimedia Commons e anexa o Markdown já com a atribuição (autor, licença e
  * página de origem). A licença é conferida AQUI, no código: só entra imagem de
@@ -629,7 +635,7 @@ routerAdd(
           chvBases + ' ',
         )
       if (pedeBases) {
-        // "Contratual" (43) é a base do contrato com a Wechsel; "geral" (72) é a
+        // Contratual (43) é a base do contrato com a Wechsel; geral (70) é a
         // malha da LATAM. São listas diferentes: quando a pergunta é ampla, vão
         // as duas, para o modelo não trocar uma pela outra.
         const querContratuais =
@@ -669,6 +675,72 @@ routerAdd(
     } catch (errBases) {
       // Falha ao ler a coleção não impede a resposta: segue sem o bloco.
       $app.logger().error('bases: falha ao ler a coleção', 'erro', String(errBases))
+    }
+
+    // ---- CONTEXTO DA CONVERSA ----
+    // O runtime mantém o histórico desta conversa, mas NÃO carrega o que a
+    // pessoa perguntou em conversas anteriores. Sem este bloco o agente
+    // recomeça do zero a cada thread e obriga o usuário a se repetir.
+    // Best-effort: qualquer falha aqui é ignorada.
+    try {
+      const partesCtx = []
+
+      // 1) Títulos das últimas conversas da mesma pessoa, com data.
+      try {
+        const anteriores = $ai
+          .agent('assistente-contratual')
+          .listConversations({ user_id: userId, limit: 8 })
+        const outras = []
+        for (let i = 0; i < anteriores.length; i++) {
+          const c = anteriores[i]
+          if (!c || c.id === conversationId) continue
+          const titulo = String(c.title || '').trim()
+          if (!titulo) continue
+          const quando = String(c.updated || c.created || '').slice(0, 10)
+          outras.push('- ' + (quando ? quando + ': ' : '') + titulo.slice(0, 120))
+          if (outras.length >= 6) break
+        }
+        if (outras.length > 0) {
+          partesCtx.push('Assuntos que esta pessoa já consultou antes:\n' + outras.join('\n'))
+        }
+      } catch (errConv) {
+        // segue sem o histórico de conversas
+      }
+
+      // 2) Turnos recentes da conversa atual (reforço do fio da meada).
+      if (conversationId) {
+        try {
+          const msgs = $ai
+            .agent('assistente-contratual')
+            .listMessages({ conversation_id: conversationId, user_id: userId, limit: 8 })
+          const turnos = []
+          for (let i = 0; i < msgs.length; i++) {
+            const m = msgs[i]
+            if (!m) continue
+            const papel = m.role === 'user' ? 'Pessoa' : m.role === 'assistant' ? 'Você' : ''
+            const txt = String(m.content || '')
+              .replace(/\s+/g, ' ')
+              .trim()
+            if (!papel || !txt) continue
+            turnos.push('- ' + papel + ': ' + txt.slice(0, 240))
+          }
+          if (turnos.length > 0) {
+            partesCtx.push('Últimos turnos desta conversa:\n' + turnos.join('\n'))
+          }
+        } catch (errMsgs) {
+          // segue sem os turnos
+        }
+      }
+
+      if (partesCtx.length > 0) {
+        perguntaEnviada =
+          perguntaEnviada +
+          '\n\n---\nCONTEXTO DA CONVERSA (use para resolver referências como "ele", "a mesma base", "e o endereço?" e para não pedir de novo o que a pessoa já disse):\n' +
+          partesCtx.join('\n\n') +
+          '\nFIM DO CONTEXTO DA CONVERSA.'
+      }
+    } catch (errCtx) {
+      $app.logger().error('contexto: falha ao montar', 'erro', String(errCtx))
     }
 
     try {
