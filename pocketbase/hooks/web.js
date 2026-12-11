@@ -470,8 +470,11 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     }
   }
 
-  if (blocos.length === 0) {
-    const d = ddg(consultaWiki)
+  // Nada encontrado, ou casamento fraco (pergunta de definição cujo termo não
+  // é o título do artigo, como "o que é facilities"): usa a definição curta do
+  // DuckDuckGo, que resolve a perífrase.
+  if (blocos.length === 0 || melhor <= 1) {
+    const d = ddg(termo)
     if (d) adicionar(d.titulo, d.texto, d.fonte || 'DuckDuckGo')
   }
 
