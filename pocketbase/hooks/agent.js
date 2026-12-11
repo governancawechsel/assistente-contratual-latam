@@ -22,6 +22,12 @@
  * o RAG devolvia fragmento errado ou dizia não ter o dado. A injeção não depende
  * do índice.
  *
+ * O gatilho da injeção tem DOIS caminhos, porque um só não bastava: por palavra
+ * (base, cadastro, ficha, gestor da…) e por SIGLA (MRO, CNF, GIG…). A lista de
+ * siglas sai das próprias linhas da coleção, então não envelhece. Sem o caminho
+ * por sigla, "dados específicos do MRO" não recebia a lista — e o agente
+ * improvisava a ficha com trechos soltos do contrato.
+ *
  * CONTEXTO DA CONVERSA: o runtime guarda o histórico desta conversa, mas não o
  * que a pessoa perguntou em conversas anteriores. Este hook monta o bloco com os
  * turnos recentes e os assuntos das últimas conversas da mesma pessoa — é o que
@@ -630,10 +636,54 @@ routerAdd(
         .toLowerCase()
         .replace(/\s+/g, ' ')
         .trim()
-      const pedeBases =
-        /(base|bases|aeroporto|aeroportos|iata|residente|volante|malha|onde fica|endereco|endereço)/i.test(
+      // Gatilho 1 — palavra de base ou de cadastro. Sem "cadastro" e "ficha",
+      // "me passa o cadastro do CNF" não casava e o bloco não vinha.
+      const porPalavra =
+        /(base|bases|aeroporto|aeroportos|iata|residente|volante|malha|onde fica|endereco|endereço|cadastro|ficha|dados da base|informac|informacao|planta|contato|quem responde|quem cuida|gestor da|qual o gestor)/i.test(
           chvBases + ' ',
         )
+
+      // Gatilho 2 — SIGLA da base (MRO, CNF, GIG…). A lista de siglas sai das
+      // próprias linhas da coleção, então não envelhece.
+      // FOR e THE ficam de fora: colidem com palavras inglesas comuns e dariam
+      // falso positivo. Para essas duas, "base FOR" pega pelo gatilho 1.
+      const SIGLAS_AMBIGUAS = { FOR: 1, THE: 1 }
+      let porSigla = false
+      try {
+        const docs = $app.findRecordsByFilter('bases_texto', '', '', 10, 0)
+        const siglas = []
+        for (let i = 0; i < docs.length; i++) {
+          const linhas = String(docs[i].getString('conteudo') || '').split('\n')
+          for (let k = 0; k < linhas.length; k++) {
+            const l = linhas[k]
+            if (l.indexOf('| ') < 0) continue
+            const partes = l.replace(/^-\s*/, '').split(' | ')
+            const sig = String(partes[0] || '')
+              .trim()
+              .toUpperCase()
+            if (sig.length < 2 || sig.length > 5) continue
+            if (!/^[A-Z]+$/.test(sig)) continue
+            if (SIGLAS_AMBIGUAS[sig]) continue
+            siglas.push(sig)
+          }
+        }
+        const alto =
+          ' ' +
+          String(message || '')
+            .toUpperCase()
+            .replace(/[^A-Z0-9]+/g, ' ') +
+          ' '
+        for (let i = 0; i < siglas.length; i++) {
+          if (alto.indexOf(' ' + siglas[i] + ' ') >= 0) {
+            porSigla = true
+            break
+          }
+        }
+      } catch (errSig) {
+        // sem a coleção, segue só com o gatilho por palavra
+      }
+
+      const pedeBases = porPalavra || porSigla
       if (pedeBases) {
         // Contratual (43) é a base do contrato com a Wechsel; geral (70) é a
         // malha da LATAM. São listas diferentes: quando a pergunta é ampla, vão
@@ -646,8 +696,14 @@ routerAdd(
           chvBases + ' ',
         )
         const pedir = []
-        if (querContratuais || !querGerais) pedir.push('contratual')
-        if (querGerais || !querContratuais) pedir.push('geral')
+        // Sigla na pergunta = pergunta sobre UMA base específica: a lista
+        // contratual (sigla, gestor, endereço, CEP) é a que responde.
+        if (porSigla) {
+          pedir.push('contratual')
+        } else {
+          if (querContratuais || !querGerais) pedir.push('contratual')
+          if (querGerais || !querContratuais) pedir.push('geral')
+        }
 
         const partes = []
         for (let i = 0; i < pedir.length; i++) {
@@ -667,7 +723,7 @@ routerAdd(
             '\n\n---\nDADOS OFICIAIS DE BASES (listas completas, conferidas na planilha do contrato). ' +
             'Responda sobre bases usando ESTES dados. Quando a pessoa pedir a lista, transcreva os itens ' +
             'que ela pediu, sem resumir, sem omitir bases e sem trocar uma lista pela outra — diga qual está usando. ' +
-            'Se a pergunta for por uma base específica, traga todos os campos dela.\n\n' +
+            'Se a pergunta for por uma base específica (ou trouxer só a sigla), traga todos os campos dela.\n\n' +
             partes.join('\n\n') +
             '\n\nFIM DOS DADOS DE BASES.'
         }
