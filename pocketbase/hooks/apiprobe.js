@@ -1,5 +1,5 @@
 /// <reference path="../pb_data/types.d.ts" />
-// TEMPORÁRIO — compara as duas rotas da OpenAI com a mesma chave.
+// TEMPORÁRIO — compara as rotas da OpenAI com a mesma chave.
 // GET /backend/v1/_api_probe → status e código de erro de cada rota
 routerAdd('GET', '/backend/v1/_api_probe', (e) => {
   let chave = ''
@@ -13,7 +13,7 @@ routerAdd('GET', '/backend/v1/_api_probe', (e) => {
   const out = { rotas: [] }
 
   const tentar = function (nome, url, corpo) {
-    const r = { rota: nome, url: url }
+    const r = { rota: nome }
     try {
       const res = $http.send({
         url: url,
@@ -27,17 +27,15 @@ routerAdd('GET', '/backend/v1/_api_probe', (e) => {
         const j = res.json || {}
         if (j.error) {
           r.codigo = j.error.code || ''
-          r.tipo = j.error.type || ''
-          r.msg = String(j.error.message || '').slice(0, 120)
+          r.msg = String(j.error.message || '').slice(0, 110)
         } else {
           r.ok = true
-          r.chaves = Object.keys(j).slice(0, 8)
         }
       } catch (err) {
         r.semJson = true
       }
     } catch (err) {
-      r.transporte = String(err).slice(0, 100)
+      r.transporte = String(err).slice(0, 90)
     }
     out.rotas.push(r)
   }
@@ -50,18 +48,18 @@ routerAdd('GET', '/backend/v1/_api_probe', (e) => {
     size: '1024x1024',
   })
 
-  // 2) Responses API
+  // 2) Responses API — parâmetro válido para não barrar na validação
   tentar('Responses API', 'https://api.openai.com/v1/responses', {
     model: 'gpt-4o-mini',
     input: 'ok',
-    max_output_tokens: 5,
+    max_output_tokens: 16,
   })
 
   // 3) Chat Completions — referência
   tentar('Chat Completions', 'https://api.openai.com/v1/chat/completions', {
     model: 'gpt-4o-mini',
     messages: [{ role: 'user', content: 'ok' }],
-    max_tokens: 5,
+    max_tokens: 16,
   })
 
   return e.json(200, out)
