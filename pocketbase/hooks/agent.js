@@ -2,9 +2,8 @@
 /**
  * Endpoints do assistente contratual (agente nativo Skip Cloud).
  *
- * POST /backend/v1/agent/chat         — chat em streaming (SSE)
+ * POST /backend/v1/agent/chat          — chat em streaming (SSE)
  * GET  /backend/v1/agent/conversations — conversas do usuário (para a sidebar)
- * GET  /backend/v1/agent/webcheck      — diagnóstico da busca web (admin/owner)
  *
  * O agente persiste o turno (mensagem do usuário + resposta) nas tabelas
  * internas de conversa do runtime de agentes (escopadas por user_id real do
@@ -15,9 +14,16 @@
  * apontam para coleções do banco). Quando a pergunta parece ser sobre um
  * conceito geral — facilities, manutenção predial, aeroporto, norma técnica —
  * este hook consulta fontes públicas e anexa o resultado como CONTEXTO
- * COMPLEMENTAR, logo antes da pergunta. O contrato continua sendo a referência
- * oficial da relação Wechsel × LATAM: o prompt do agente manda prevalecer o
- * contrato e dizer quando o dado é da web.
+ * COMPLEMENTAR, logo antes da pergunta.
+ *
+ * IMAGENS: quando a pessoa pede para ver algo, este hook também busca fotos no
+ * Wikimedia Commons e anexa o Markdown já com a atribuição (autor, licença e
+ * página de origem). A licença é conferida AQUI, no código: só entra imagem de
+ * licença livre declarada, e a atribuição é montada pelo hook — não fica
+ * dependente de o modelo lembrar de citar a fonte.
+ *
+ * Hierarquia: o contrato continua sendo a referência oficial da relação
+ * Wechsel × LATAM; a web serve ao que é genérico.
  *
  * Só APIs JSON: corpo HTML grande derruba o processo do backend ao decodificar.
  * Toda a lógica fica dentro do handler — o PocketBase executa callbacks em VM
@@ -44,8 +50,10 @@ routerAdd(
     // ---- busca na web (best-effort: qualquer falha é ignorada) ----
     let perguntaEnviada = message
     try {
-      const UA =
+      const UA_NAV =
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36'
+      const UA_PROPRIA =
+        'AssistenteContratualWechsel/1.0 (contrato de manutencao predial; contato governanca@wechsel.com.br)'
       const LIMITE = 2400
 
       // Normaliza só para comparar; o texto exibido preserva acentos.
@@ -62,15 +70,18 @@ routerAdd(
           .replace(/\s+/g, ' ')
           .trim()
       }
+      const semTags = function (s) {
+        return limpar(String(s || '').replace(/<[^>]*>/g, ' '))
+      }
 
-      const buscarJson = function (url, seg) {
+      const buscarJson = function (url, seg, ua) {
         try {
           const res = $http.send({
             url: url,
             method: 'GET',
             timeout: seg || 8,
             headers: {
-              'User-Agent': UA,
+              'User-Agent': ua || UA_NAV,
               Accept: 'application/json',
               'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8',
             },
@@ -83,7 +94,7 @@ routerAdd(
       }
 
       // Só busca quando a pergunta tem cara de consulta sobre um conceito.
-      // Saudação, pedido de resumo de contrato e perguntas muito curtas ficam fora.
+      // Saudação e perguntas muito curtas ficam fora.
       const chv = chave(message)
       const saudacao =
         /^(oi|ola|bom dia|boa tarde|boa noite|obrigado|obrigada|valeu|ok|beleza|tudo bem)\b/.test(
@@ -139,6 +150,22 @@ routerAdd(
           quando: 1,
           porque: 1,
           sobre: 1,
+          mostra: 1,
+          mostrar: 1,
+          mostre: 1,
+          imagem: 1,
+          imagens: 1,
+          foto: 1,
+          fotos: 1,
+          figura: 1,
+          ver: 1,
+          quero: 1,
+          pode: 1,
+          poderia: 1,
+          gostaria: 1,
+          me: 1,
+          algum: 1,
+          alguma: 1,
         }
 
         const palavras = []
@@ -255,6 +282,180 @@ routerAdd(
           }
         }
 
+        // ---- imagens: só quando a pessoa pede para ver algo ----
+        const pedeImagem =
+          /(imagem|imagens|foto|fotos|figura|ilustra|mostre|mostra|mostrar|exemplo|mapa|planta|fachada|vista)/i.test(
+            chv + ' ',
+          )
+
+        let textoImagens = ''
+
+        if (pedeImagem && palavras.length > 0) {
+          // Licenças livres aceitas. Qualquer outra é descartada.
+          const LIVRES = [
+            'cc0',
+            'cc by',
+            'cc-by',
+            'public domain',
+            'dominio publico',
+            'pd-',
+            'gfdl',
+            'fal',
+            'art libre',
+            'attribution',
+          ]
+
+          // O acervo do Commons é catalogado majoritariamente em inglês.
+          const EQUIV = {
+            manutencao: 'maintenance',
+            predial: 'building',
+            predio: 'building',
+            edificio: 'building',
+            facilities: 'facility management',
+            aeroporto: 'airport',
+            aeroportos: 'airport',
+            terminal: 'airport terminal',
+            pista: 'runway',
+            telhado: 'roof',
+            cobertura: 'roof',
+            elevador: 'elevator',
+            escada: 'staircase',
+            climatizacao: 'HVAC',
+            refrigeracao: 'refrigeration',
+            gerador: 'electric generator',
+            eletrica: 'electrical installation',
+            eletrico: 'electrical',
+            hidraulica: 'plumbing',
+            tubulacao: 'piping',
+            esgoto: 'sewage',
+            pintura: 'painting',
+            limpeza: 'cleaning',
+            jardinagem: 'gardening',
+            obra: 'construction site',
+            estrutura: 'structure',
+            impermeabilizacao: 'waterproofing',
+            incendio: 'fire safety',
+            extintor: 'fire extinguisher',
+            subestacao: 'electrical substation',
+            andaime: 'scaffolding',
+            ferramenta: 'hand tool',
+          }
+
+          const buscarImagens = function (termoBusca, palavrasBusca) {
+            const url =
+              'https://commons.wikimedia.org/w/api.php?action=query&format=json' +
+              '&generator=search&gsrnamespace=6&gsrlimit=14' +
+              '&gsrsearch=' +
+              encodeURIComponent(termoBusca) +
+              '&prop=imageinfo&iiprop=url|extmetadata|mime&iiurlwidth=1000'
+
+            const j = buscarJson(url, 12, UA_PROPRIA)
+            if (!j || !j.query || !j.query.pages) return []
+
+            const saida = []
+            const chaves = Object.keys(j.query.pages)
+            for (let i = 0; i < chaves.length; i++) {
+              const p = j.query.pages[chaves[i]]
+              if (!p || !p.imageinfo || !p.imageinfo[0]) continue
+              const ii = p.imageinfo[0]
+
+              // Só formato que o navegador mostra direto.
+              const mime = String(ii.mime || '')
+              if (mime && mime.indexOf('image/') !== 0) continue
+              if (mime && mime.indexOf('svg') >= 0) continue
+
+              const em = ii.extmetadata || {}
+              const valor = function (k) {
+                const v = em[k] && em[k].value !== undefined ? em[k].value : ''
+                return semTags(v)
+              }
+
+              const licenca = valor('LicenseShortName')
+              const licencaUrl = valor('LicenseUrl')
+              const autor = valor('Artist') || valor('Credit') || 'Autor não informado'
+              const tituloArquivo = String(p.title || '').replace(/^File:/i, '')
+
+              // Filtro de licença: sem licença declarada ou fora da lista, descarta.
+              const licencaChave = chave(licenca + ' ' + licencaUrl)
+              let livre = false
+              for (let k = 0; k < LIVRES.length; k++) {
+                if (licencaChave.indexOf(LIVRES[k]) >= 0) {
+                  livre = true
+                  break
+                }
+              }
+              if (!livre) continue
+              // Arquivo com restrição adicional de uso (marca, personalidade, etc.).
+              if (chave(valor('Restrictions')).length > 0) continue
+
+              // Filtro de assunto: o TÍTULO do arquivo precisa falar da pergunta.
+              // A descrição de muitas fotos do Commons é genérica ("Teatro
+              // Amazonas" saiu para "manutenção predial"), então ela só desempata.
+              const tituloChave = chave(tituloArquivo)
+              const alvo = chave(tituloArquivo + ' ' + valor('ImageDescription'))
+              let noTitulo = 0
+              let acertos = 0
+              for (let k = 0; k < palavrasBusca.length; k++) {
+                if (tituloChave.indexOf(palavrasBusca[k]) >= 0) noTitulo++
+                if (alvo.indexOf(palavrasBusca[k]) >= 0) acertos++
+              }
+              if (noTitulo === 0) continue
+
+              saida.push({
+                titulo: tituloArquivo,
+                url: String(ii.thumburl || ii.url || ''),
+                pagina: String(ii.descriptionurl || ''),
+                autor: autor.slice(0, 90),
+                licenca: String(licenca || '').slice(0, 40),
+                score: noTitulo * 2 + acertos,
+              })
+            }
+            saida.sort(function (a, b) {
+              return b.score - a.score
+            })
+            return saida.slice(0, 3)
+          }
+
+          let imagens = buscarImagens(palavras.join(' '), palavras)
+
+          // Segunda (e última) tentativa: o equivalente em inglês do tema.
+          if (imagens.length === 0) {
+            for (const pt in EQUIV) {
+              if (imagens.length > 0) break
+              if (chv.indexOf(pt) >= 0) {
+                const palavrasEn = EQUIV[pt].split(' ')
+                imagens = buscarImagens(EQUIV[pt], palavrasEn)
+              }
+            }
+          }
+
+          if (imagens.length > 0) {
+            const linhas = []
+            for (let i = 0; i < imagens.length; i++) {
+              const img = imagens[i]
+              const alt = limpar(img.titulo)
+                .replace(/[\[\]]/g, '')
+                .slice(0, 90)
+              let md = '![' + alt + '](' + img.url + ')'
+              // Atribuição montada AQUI, não pelo modelo.
+              md += '\n  *Imagem: ' + img.autor
+              if (img.licenca) md += ' — ' + img.licenca
+              if (img.pagina) md += ', via Wikimedia Commons (' + img.pagina + ')'
+              else md += ', via Wikimedia Commons'
+              md += '.*'
+              linhas.push(md)
+            }
+            textoImagens =
+              '\n\n---\n' +
+              'IMAGENS DISPONÍVEIS (Wikimedia Commons, licença livre conferida pelo sistema). ' +
+              'A pessoa pediu para ver algo: inclua AO MENOS uma destas imagens na resposta, ' +
+              'copiando o Markdown exatamente como está — a linha de atribuição (autor, licença e origem) ' +
+              'faz parte da imagem e não pode ser removida nem reescrita. Se nenhuma tiver relação com o assunto, ' +
+              'não inclua nenhuma e diga que não encontrou imagem adequada com licença livre:\n' +
+              linhas.join('\n')
+          }
+        }
+
         if (blocos.length > 0) {
           perguntaEnviada =
             message +
@@ -262,7 +463,10 @@ routerAdd(
             'CONTEXTO COMPLEMENTAR DA WEB (informação pública, obtida agora, fora do contrato). ' +
             'Use apenas se ajudar a responder. Se o assunto for o contrato Wechsel × LATAM, o contrato prevalece sobre isto. ' +
             'Se usar, deixe claro que essa parte veio de fonte pública, não do contrato:\n' +
-            blocos.join('\n')
+            blocos.join('\n') +
+            textoImagens
+        } else if (textoImagens) {
+          perguntaEnviada = message + textoImagens
         }
       }
     } catch (errWeb) {
