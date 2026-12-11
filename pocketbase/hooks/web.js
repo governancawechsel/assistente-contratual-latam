@@ -359,6 +359,9 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
   let imagens = []
   if (pedeImagem && palavras.length > 0) {
     imagens = buscarImagens(palavras.join(' '), palavras)
+    if (imagens.length === 0 && palavras.length > 2) {
+      imagens = buscarImagens(palavras.slice(0, 2).join(' '), palavras)
+    }
   }
 
   const contexto =
