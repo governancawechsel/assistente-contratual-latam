@@ -8,8 +8,8 @@
  * URL própria, e o agente devolve no Markdown um endereço curto e estável em
  * vez de um base64 gigante dentro do histórico da conversa.
  *
- * Acesso: só o dono do registro vê o arquivo (regra por user_id). O link da
- * imagem é assinado pela API de arquivos e expira, então uma imagem gerada numa
+ * Acesso: só o dono do registro vê o arquivo (regra por user_id), e a criação
+ * é feita pelo hook no servidor (createRule nulo). Uma imagem gerada numa
  * conversa não fica pública.
  */
 migrate(
@@ -47,10 +47,8 @@ migrate(
           maxSelect: 1,
           maxSize: 10485760,
           mimeTypes: ['image/png', 'image/jpeg', 'image/webp'],
-          thumbs: ['600x0'],
         },
       ],
-      indexes: ['CREATE INDEX idx_imagens_geradas_user ON imagens_geradas (user_id, created DESC)'],
     })
     app.save(collection)
   },
