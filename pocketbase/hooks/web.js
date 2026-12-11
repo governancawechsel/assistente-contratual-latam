@@ -9,22 +9,25 @@
  * Hierarquia: o CONTRATO continua sendo a referência oficial da relação
  * Wechsel × LATAM. A web serve ao que é genérico.
  *
- * MONTAGEM DA CONSULTA:
- * o índice da Wikipédia é textual. Mantendo "pergunta" e "gramatica" na frase,
+ * MONTAGEM DA CONSULTA (o que mais custou acertar):
+ * o índice da Wikipédia é textual. Mantendo "qual" e "tamanho" na busca,
  * "qual o tamanho do aeroporto de ilheus" casava com artigos de Maceió e
- * Caruaru (por causa de "tamanho") e o alvo sumia. Por isso a consulta usa as
- * palavras de CONTEÚDO, e a escolha do artigo premia o TÍTULO, que nomeia o
- * objeto.
+ * Caruaru, e o alvo sumia. Por isso:
+ * - a consulta usa as palavras de CONTEÚDO (sem interrogativas nem medidas);
+ * - a escolha do artigo premia o TÍTULO, que nomeia o objeto da pergunta.
  *
- * PERÍFRASE: "o que é facilities" não tem o termo no título do artigo (o
- * equivalente é "Gestão de instalações"), então a definição curta do
- * DuckDuckGo resolve.
+ * PERÍFRASE: "o que é facilities" não tem artigo em português com esse título
+ * (é "Gestão de instalações"). A ordem das tentativas resolve:
+ * 1. Wikipédia pt com as palavras de conteúdo;
+ * 2. Wikipédia en, quando o pt não casar;
+ * 3. equivalente em inglês (dicionário abaixo), que é o que acha "Facility
+ *    management";
+ * 4. DuckDuckGo para a definição curta.
  *
- * Duas armadilhas do DuckDuckGo, ambas testadas:
- * 1. ele responde pelo TERMO, não pela frase — "o que e facilities" devolve
- *    vazio, "facilities" devolve a definição;
- * 2. o cabeçalho Accept-Language com pt-BR faz a API devolver VAZIO. Sem ele
- *    vem o abstract. Por isso a chamada do DDG monta os próprios cabeçalhos.
+ * ARMADILHAS DO DUCKDUCKGO (testadas, não supostas):
+ * - ele responde pelo TERMO, não pela frase: "o que e facilities" devolve vazio;
+ * - o cabeçalho Accept-Language com pt-BR faz a API devolver VAZIO; sem ele vem
+ *   o abstract. Por isso a chamada do DDG monta os próprios cabeçalhos.
  *
  * IMAGENS — o que o CÓDIGO garante (não depende do modelo obedecer):
  * - só entram imagens do Wikimedia Commons, que declara licença em máquina;
@@ -34,8 +37,7 @@
  * - autor, licença e página de origem vão junto, sempre.
  *
  * Só APIs JSON: corpo HTML grande derruba o processo do backend ao decodificar.
- * O PocketBase executa callbacks em VM separado, então toda a lógica fica
- * dentro do handler.
+ * O PocketBase executa callbacks em VM separado — tudo dentro do handler.
  */
 
 // GET /backend/v1/_web?q=...         → contexto de texto que seria injetado
@@ -238,12 +240,12 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     return saida
   }
 
-  // DuckDuckGo: definição curta, para perífrase. Cabeçalhos próprios porque o
-  // Accept-Language em pt-BR faz a API devolver vazio (testado).
-  const ddg = function (termo) {
+  // DuckDuckGo: definição curta, com cabeçalhos próprios (o Accept-Language em
+  // pt-BR faz a API devolver vazio). Devolve 'ERRO', null ou o objeto.
+  const ddg = function (termoBusca) {
     const url =
       'https://api.duckduckgo.com/?format=json&no_html=1&skip_disambig=1&q=' +
-      encodeURIComponent(termo)
+      encodeURIComponent(termoBusca)
     let res
     try {
       res = $http.send({
@@ -266,13 +268,14 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     const texto = limpar(j.AbstractText || j.Definition || '')
     if (!texto) return null
     return {
-      titulo: j.Heading || j.Entity || termo,
+      titulo: j.Heading || j.Entity || termoBusca,
       texto: texto,
       fonte: j.AbstractSource || j.DefinitionSource || '',
     }
   }
 
-  // O acervo do Commons é catalogado majoritariamente em inglês.
+  // Equivalente em inglês: o acervo do Commons e a Wikipédia em inglês usam
+  // esses termos, e é o que resolve perífrase em português.
   const EQUIVALENTES = {
     'manutencao predial': 'building maintenance',
     manutencao: 'maintenance',
@@ -487,6 +490,23 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     }
   }
 
+  // Último recurso, e o que resolve perífrase de verdade: o equivalente em
+  // inglês, buscado na Wikipédia em inglês. "facilities" não tem artigo em
+  // português com esse título — o artigo é "Facility management".
+  if (blocos.length === 0) {
+    const equiv = equivalentesDe(chave(termo))
+    for (let i = 0; i < equiv.length && blocos.length === 0; i++) {
+      const palavrasEn = equiv[i].split(' ')
+      const achadosEn = wikiBuscar('en', equiv[i], 4, palavrasEn)
+      if (achadosEn.length > 0 && achadosEn[0].noTitulo >= 1) {
+        const exEn = wikiExtratos('en', [achadosEn[0].titulo])
+        for (let k = 0; k < exEn.length; k++) {
+          adicionar(exEn[k].titulo, exEn[k].texto, 'Wikipédia (en)')
+        }
+      }
+    }
+  }
+
   // ---- imagens ----
   const pedeImagem =
     /(imagem|imagens|foto|fotos|figura|ilustra|mostre|mostra|mostrar|exemplo|mapa|planta|fachada|vista|como e |como eh )/i.test(
@@ -497,9 +517,9 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
   if (pedeImagem && palavras.length > 0) {
     imagens = buscarImagens(palavras.join(' '), palavras)
     if (imagens.length === 0) {
-      const equiv = equivalentesDe(chave(termo))
-      for (let i = 0; i < equiv.length && imagens.length === 0; i++) {
-        const palavrasEn = equiv[i].split(' ')
+      const equiv2 = equivalentesDe(chave(termo))
+      for (let i = 0; i < equiv2.length && imagens.length === 0; i++) {
+        const palavrasEn = equiv2[i].split(' ')
         imagens = buscarImagens(palavrasEn.join(' '), palavrasEn)
       }
     }
