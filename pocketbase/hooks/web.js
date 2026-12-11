@@ -7,26 +7,26 @@
  * resultado entra como contexto complementar na mensagem enviada ao agente.
  *
  * Hierarquia: o CONTRATO continua sendo a referência oficial da relação
- * Wechsel × LATAM. A web serve ao que é genérico — o que é facilities, o que é
- * manutenção predial, o que é um aeroporto, normas e conceitos técnicos.
+ * Wechsel × LATAM. A web serve ao que é genérico.
  *
- * MONTAGEM DA CONSULTA — o ponto mais importante deste arquivo:
- * o índice da Wikipédia é baseado em relevância textual. tirar as palavras
- * "pergunta" e "gramatica", sobrando "tamanho aeroporto ilheus", faz a busca
- * casar "tamanho" com artigos de aeroporto de Maceió e Caruaru, e o alvo some.
- * Por isso a consulta usa as palavras de CONTEÚDO, e a frase só entra sem as
- * palavras interrogativas — além disso, a escolha do artigo premia o título
- * que contém o termo da pergunta, não o que tem mais palavras em comum.
+ * MONTAGEM DA CONSULTA — o ponto mais delicado deste arquivo:
+ * o índice da Wikipédia é textual. Mantendo "pergunta" e "gramatica" na frase,
+ * "qual o tamanho do aeroporto de ilheus" casava com artigos de Maceió e
+ * Caruaru (por causa de "tamanho") e o alvo sumia. Por isso:
+ * - a consulta usa as palavras de CONTEÚDO (sem interrogativas nem medidas);
+ * - a escolha do artigo premia o TÍTULO, que nomeia o objeto.
+ *
+ * PERÍFRASE: "o que é facilities" não tem o termo no título do artigo (o
+ * equivalente é "Gestão de instalações"). Para pergunta de definição com
+ * casamento fraco, a definição curta do DuckDuckGo resolve — e ela tem que ser
+ * buscada pelo TERMO, não pela frase, porque a API só responde ao termo.
  *
  * IMAGENS — o que o CÓDIGO garante (não depende do modelo obedecer):
- * - só entram imagens do Wikimedia Commons, repositório que declara licença em
- *   máquina, o que permite DESCARTAR automaticamente o que não for livre;
- * - a licença precisa estar na lista de licenças livres aceitas; "todos os
- *   direitos reservados" ou licença não identificada é descartada;
+ * - só entram imagens do Wikimedia Commons, que declara licença em máquina;
+ * - a licença precisa estar na lista de licenças livres aceitas;
  * - arquivo com restrição adicional de uso é descartado;
- * - o título do arquivo precisa falar da pergunta (evita foto genérica);
- * - autor, licença e página de origem vão junto, sempre — a atribuição não é
- *   opcional, e o Markdown já sai pronto para o site renderizar.
+ * - o título do arquivo precisa falar da pergunta;
+ * - autor, licença e página de origem vão junto, sempre.
  *
  * Só APIs JSON: corpo HTML grande derruba o processo do backend ao decodificar.
  * O PocketBase executa callbacks em VM separado, então toda a lógica fica
@@ -43,8 +43,6 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     'AssistenteContratualWechsel/1.0 (duvidas sobre contrato de manutencao predial; contato governanca@wechsel.com.br)'
   const LIMITE = 2400
 
-  // Normaliza só para COMPARAR (sem acento, minúsculo). O texto exibido
-  // preserva acentos.
   const chave = function (s) {
     return String(s || '')
       .normalize('NFD')
@@ -81,7 +79,8 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     }
   }
 
-  // Palavras de ligação, interrogativas e o que não é conteúdo.
+  // Palavras de ligação, interrogativas, pedidos e medidas: não identificam o
+  // objeto da pergunta e não podem virar termo de busca.
   const VAZIAS = {
     o: 1,
     a: 1,
@@ -117,25 +116,21 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     tem: 1,
     ser: 1,
     sao: 1,
-    é: 1,
     me: 1,
     algum: 1,
     alguma: 1,
-    // interrogativas — NUNCA servem de termo de busca
     qual: 1,
     quais: 1,
     quanto: 1,
     quanta: 1,
     quantos: 1,
     quantas: 1,
-    quanto_: 1,
     onde: 1,
     quando: 1,
     porque: 1,
     quem: 1,
     cujo: 1,
     sobre: 1,
-    // pedidos de imagem/vídeo, que não descrevem o assunto
     mostra: 1,
     mostrar: 1,
     mostre: 1,
@@ -152,7 +147,6 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     exemplo: 1,
     exemplos: 1,
     ilustracao: 1,
-    ilustração: 1,
     explique: 1,
     explicar: 1,
     detalhe: 1,
@@ -161,18 +155,18 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     falar: 1,
     diga: 1,
     dizer: 1,
-    // palavras de medida que não identificam o objeto
+    existe: 1,
+    existe_: 1,
     tamanho: 1,
     grande: 1,
     pequeno: 1,
     area: 1,
-    área: 1,
     dimensao: 1,
-    dimensão: 1,
     dimensoes: 1,
-    dimensões: 1,
     capacidade: 1,
     metragem: 1,
+    metros: 1,
+    km: 1,
   }
 
   const palavrasDe = function (termo) {
@@ -186,11 +180,8 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
   }
 
   /**
-   * Busca na Wikipédia e ordena pelo MELHOR candidato.
-   *
-   * Diferente da versão anterior: o peso principal vai para quantas palavras
-   * da pergunta aparecem no TÍTULO do artigo (o título nomeia o objeto), e o
-   * trecho só desempata. Assim "aeroporto de ilheus" vence Maceió/Caruaru.
+   * Busca na Wikipédia e pontua pelo TÍTULO (peso 3) e trecho (peso 1).
+   * Devolve noTitulo, para a seleção exigir casamento no título.
    */
   const wikiBuscar = function (idioma, termo, limite, palavras) {
     const url =
@@ -217,14 +208,10 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
         if (tituloChave.indexOf(palavras[k]) >= 0) noTitulo++
         else if (trechoChave.indexOf(palavras[k]) >= 0) noTrecho++
       }
-      // Título vale 3, trecho vale 1.
-      const score = noTitulo * 3 + noTrecho
-
       saida.push({
         titulo: titulo,
-        score: score,
+        score: noTitulo * 3 + noTrecho,
         noTitulo: noTitulo,
-        totalPalavras: palavras.length,
       })
     }
     saida.sort(function (a, b) {
@@ -251,12 +238,14 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     return saida
   }
 
+  // Devolve o objeto, null quando não há definição, e 'ERRO' quando a chamada
+  // falhou — separar os casos permite diagnosticar pela própria rota.
   const ddg = function (termo) {
     const url =
       'https://api.duckduckgo.com/?format=json&no_html=1&skip_disambig=1&q=' +
       encodeURIComponent(termo)
     const j = buscarJson(url, 10)
-    if (!j) return null
+    if (!j) return 'ERRO'
     const texto = limpar(j.AbstractText || '')
     if (!texto) return null
     return { titulo: j.Heading || termo, texto: texto, fonte: j.AbstractSource || '' }
@@ -373,7 +362,6 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
       if (!livre) continue
       if (chave(valor('Restrictions')).length > 0) continue
 
-      // O TÍTULO do arquivo precisa falar da pergunta.
       const tituloChave = chave(tituloArquivo)
       const alvo = chave(tituloArquivo + ' ' + valor('ImageDescription'))
       let noTitulo = 0
@@ -415,9 +403,6 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
 
   const termo = limpar(q).slice(0, 200)
   const palavras = palavrasDe(termo)
-
-  // Consulta à Wikipédia: usa as palavras de conteúdo (sem as interrogativas).
-  // É isso que faz "qual o tamanho do aeroporto de ilheus" virar a busca certa.
   const consultaWiki = palavras.length > 0 ? palavras.join(' ') : termo
 
   let achados = wikiBuscar('pt', consultaWiki, 6, palavras)
@@ -433,8 +418,7 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     }
   }
 
-  // Aceita o artigo só quando o TÍTULO cobre boa parte da pergunta.
-  // Metade das palavras no título já é bom casamento para perguntas curtas.
+  // Aceita o artigo quando o TÍTULO cobre boa parte da pergunta.
   const minimoTitulo = Math.max(1, Math.ceil(palavras.length / 2))
   const escolhidos = []
   for (let i = 0; i < achados.length && escolhidos.length < 2; i++) {
@@ -442,7 +426,6 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
       escolhidos.push(achados[i].titulo)
     }
   }
-  // Se nada casou no título, aceita o primeiro quando ele cobre o termo inteiro.
   if (escolhidos.length === 0 && achados.length > 0 && achados[0].noTitulo >= 1) {
     escolhidos.push(achados[0].titulo)
   }
@@ -470,14 +453,23 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     }
   }
 
-  // Nada encontrado, ou casamento fraco (pergunta de definição cujo termo não
-  // é o título do artigo, como "o que é facilities"): usa a definição curta do
-  // DuckDuckGo, que resolve a perífrase.
+  // Perífrase / definição: quando a Wikipédia não resolveu (ou resolveu fraco),
+  // a definição curta vem do DuckDuckGo, buscada pelo TERMO — a API responde
+  // vazio se receber a frase inteira ("o que e facilities").
+  let ddgEstado = 'nao-tentado'
   if (blocos.length === 0 || melhor <= 1) {
-    const d = ddg(termo)
-    if (d) adicionar(d.titulo, d.texto, d.fonte || 'DuckDuckGo')
+    const dDdg = ddg(termo)
+    if (dDdg === 'ERRO') {
+      ddgEstado = 'falhou'
+    } else if (dDdg) {
+      ddgEstado = 'ok'
+      adicionar(dDdg.titulo, dDdg.texto, dDdg.fonte || 'DuckDuckGo')
+    } else {
+      ddgEstado = 'sem-definicao'
+    }
   }
-  // ---- imagens (só quando há indício de que a pessoa quer ver algo) ----
+
+  // ---- imagens ----
   const pedeImagem =
     /(imagem|imagens|foto|fotos|figura|ilustra|mostre|mostra|mostrar|exemplo|mapa|planta|fachada|vista|como e |como eh )/i.test(
       chave(q) + ' ',
@@ -516,6 +508,7 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
   return e.json(200, {
     pergunta: q,
     consulta: consultaWiki,
+    ddg: ddgEstado,
     idioma: idioma,
     candidatos: achados.length,
     topo: achados.slice(0, 3).map(function (a) {
