@@ -477,7 +477,6 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     const d = ddg(termo)
     if (d) adicionar(d.titulo, d.texto, d.fonte || 'DuckDuckGo')
   }
-
   // ---- imagens (só quando há indício de que a pessoa quer ver algo) ----
   const pedeImagem =
     /(imagem|imagens|foto|fotos|figura|ilustra|mostre|mostra|mostrar|exemplo|mapa|planta|fachada|vista|como e |como eh )/i.test(
