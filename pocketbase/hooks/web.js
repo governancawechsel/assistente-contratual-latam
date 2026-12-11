@@ -1,6 +1,6 @@
 /// <reference path="../pb_data/types.d.ts" />
 /**
- * Busca na web para o assistente contratual.
+ * Busca na web — texto e imagem — para o assistente contratual.
  *
  * O agente hospedado do Skip não tem ferramenta de busca: as "tools" dele só
  * apontam para coleções do banco. Então a busca acontece aqui, no hook, e o
@@ -10,14 +10,24 @@
  * Wechsel × LATAM. A web serve ao que é genérico — o que é facilities, o que é
  * manutenção predial, o que é um aeroporto, normas e conceitos técnicos.
  *
+ * IMAGENS — regras que o código garante sozinho (não dependem do modelo):
+ * - só entram imagens de repositório com licença declarada (Wikimedia Commons);
+ * - a licença precisa estar na lista de licenças livres aceitas; qualquer
+ *   "todos os direitos reservados", uso restrito ou licença não identificada é
+ *   descartada;
+ * - autor e licença vão junto, sempre — a atribuição não é opcional;
+ * - a imagem é devolvida como Markdown pronto para o site renderizar.
+ *
  * Só APIs JSON: corpo HTML grande derruba o processo do backend ao decodificar.
  * O PocketBase executa callbacks em VM separado, então toda a lógica fica
  * dentro do handler.
  */
 
-// GET /backend/v1/_web?q=...  → mostra o contexto que seria injetado (requer login)
+// GET /backend/v1/_web?q=...         → contexto de texto que seria injetado
+// GET /backend/v1/_web?q=...&img=1   → também mostra as imagens encontradas
 routerAdd('GET', '/backend/v1/_web', (e) => {
   const q = e.requestInfo().query?.q || 'facilities'
+  const querImagem = e.requestInfo().query?.img === '1'
 
   const UA =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36'
@@ -37,6 +47,10 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     return String(s || '')
       .replace(/\s+/g, ' ')
       .trim()
+  }
+  // Remove marcação HTML que vem dentro dos metadados do Commons.
+  const semTags = function (s) {
+    return limpar(String(s || '').replace(/<[^>]*>/g, ' '))
   }
 
   const buscarJson = function (url, seg) {
@@ -92,6 +106,17 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     to: 1,
     tem: 1,
     ser: 1,
+    mostra: 1,
+    mostrar: 1,
+    imagem: 1,
+    imagens: 1,
+    foto: 1,
+    fotos: 1,
+    figura: 1,
+    ver: 1,
+    quero: 1,
+    pode: 1,
+    poderia: 1,
   }
 
   const palavrasDe = function (termo) {
@@ -166,6 +191,113 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     return { titulo: j.Heading || termo, texto: texto, fonte: j.AbstractSource || '' }
   }
 
+  /**
+   * Busca imagens no Wikimedia Commons — repositório com licença declarada em
+   * máquina, o que permite DESCARTAR automaticamente o que não for livre.
+   *
+   * Devolve só o que passa no filtro de licença. Cada item traz autor,
+   * licença, link da licença e a página do arquivo (para atribuição).
+   */
+  const buscarImagens = function (termoBusca, palavras) {
+    const url =
+      'https://commons.wikimedia.org/w/api.php?action=query&format=json' +
+      '&generator=search&gsrnamespace=6&gsrlimit=12' +
+      '&gsrsearch=' +
+      encodeURIComponent(termoBusca) +
+      '&prop=imageinfo&iiprop=url|extmetadata|mime&iiurlwidth=1000'
+
+    const j = buscarJson(url, 12)
+    if (!j || !j.query || !j.query.pages) return []
+
+    // Licenças livres aceitas (prefixos). Qualquer outra é descartada.
+    const LIVRES = [
+      'cc0',
+      'cc by',
+      'cc-by',
+      'public domain',
+      'dominio publico',
+      'domínio público',
+      'pd',
+      'gfdl',
+      'fal',
+      'art libre',
+      'attribution',
+    ]
+
+    const saida = []
+    const chaves = Object.keys(j.query.pages)
+    for (let i = 0; i < chaves.length; i++) {
+      const p = j.query.pages[chaves[i]]
+      if (!p || !p.imageinfo || !p.imageinfo[0]) continue
+      const ii = p.imageinfo[0]
+
+      // Só formatos que o navegador mostra direto.
+      const mime = String(ii.mime || '')
+      if (mime && mime.indexOf('image/') !== 0) continue
+      if (mime && mime.indexOf('svg') >= 0) continue
+
+      const em = ii.extmetadata || {}
+      const valor = function (k) {
+        const v = em[k] && em[k].value !== undefined ? em[k].value : ''
+        return semTags(v)
+      }
+
+      const licenca = valor('LicenseShortName')
+      const licencaUrl = valor('LicenseUrl')
+      const autor = valor('Artist') || valor('Credit') || 'Autor não informado'
+      const tituloArquivo = String(p.title || '').replace(/^File:/i, '')
+
+      // Filtro de licença: sem licença declarada ou fora da lista, descarta.
+      const licencaChave = chave(licenca + ' ' + licencaUrl)
+      let livre = false
+      for (let k = 0; k < LIVRES.length; k++) {
+        if (licencaChave.indexOf(LIVRES[k]) >= 0) {
+          livre = true
+          break
+        }
+      }
+      if (!livre) continue
+      // Alguns arquivos do Commons têm restrição adicional de uso.
+      if (chave(valor('Restrictions')).length > 0) continue
+
+      // Casamento com a pergunta: o título do arquivo precisa falar do assunto.
+      const alvo = chave(tituloArquivo + ' ' + valor('ImageDescription'))
+      let acertos = 0
+      for (let k = 0; k < palavras.length; k++) {
+        if (alvo.indexOf(palavras[k]) >= 0) acertos++
+      }
+      if (acertos < 1) continue
+
+      saida.push({
+        titulo: tituloArquivo,
+        url: String(ii.thumburl || ii.url || ''),
+        pagina: String(ii.descriptionurl || ''),
+        autor: autor.slice(0, 90),
+        licenca: String(licenca || '').slice(0, 40),
+        licencaUrl: String(licencaUrl || ''),
+        acertos: acertos,
+      })
+    }
+    saida.sort(function (a, b) {
+      return b.acertos - a.acertos
+    })
+    return saida.slice(0, 3)
+  }
+
+  /** Markdown da imagem já com a atribuição embaixo. */
+  const markdownImagem = function (img) {
+    const alt = limpar(img.titulo)
+      .replace(/[\[\]]/g, '')
+      .slice(0, 90)
+    let md = '![' + alt + '](' + img.url + ')'
+    md += '\n  *Imagem: ' + img.autor
+    if (img.licenca) md += ' — ' + img.licenca
+    if (img.pagina) md += ', via Wikimedia Commons (' + img.pagina + ')'
+    else md += ', via Wikimedia Commons'
+    md += '.*'
+    return md
+  }
+
   const termo = limpar(q).slice(0, 200)
   const palavras = palavrasDe(termo)
 
@@ -219,6 +351,16 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     if (d) adicionar(d.titulo, d.texto, d.fonte || 'DuckDuckGo')
   }
 
+  // ---- imagens (só quando há indício de que a pessoa quer ver algo) ----
+  const pedeImagem =
+    /(imagem|imagens|foto|fotos|figura|ilustra|mostr|exempl|mapa|planta|fachada|vista|como e|como eh)/i.test(
+      chave(q),
+    )
+  let imagens = []
+  if (pedeImagem && palavras.length > 0) {
+    imagens = buscarImagens(palavras.join(' '), palavras)
+  }
+
   const contexto =
     blocos.length === 0
       ? ''
@@ -233,5 +375,19 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     escolhidos: escolhidos,
     tamanho: contexto.length,
     contexto: contexto,
+    imagensEncontradas: imagens.length,
+    imagens: querImagem
+      ? imagens.map(function (i) {
+          return {
+            titulo: i.titulo,
+            autor: i.autor,
+            licenca: i.licenca,
+            licencaUrl: i.licencaUrl,
+            pagina: i.pagina,
+            url: i.url,
+            markdown: markdownImagem(i),
+          }
+        })
+      : undefined,
   })
 })
