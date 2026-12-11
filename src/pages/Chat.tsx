@@ -12,6 +12,7 @@ import {
   type Conversation,
 } from '@/services/conversations'
 import type { DisplayMessage } from '@/lib/skipAi'
+import { stripCitations } from '@/lib/citations'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
 
@@ -97,7 +98,7 @@ export default function Chat() {
         message: text,
         conversation,
         pbUserId: pocketbaseIdentity.pbUserId,
-        onChunk: (_delta, acc) => setStreamText(acc),
+        onChunk: (_delta, acc) => setStreamText(stripCitations(acc)),
         signal: abortRef.current.signal,
       })
       setMessages((prev) => [
@@ -154,7 +155,7 @@ export default function Chat() {
       const result = await editLastUserMessage({
         conversation,
         newText: text,
-        onChunk: (_delta, acc) => setStreamText(acc),
+        onChunk: (_delta, acc) => setStreamText(stripCitations(acc)),
         signal: abortRef.current.signal,
       })
       setConversation(result.conversation)

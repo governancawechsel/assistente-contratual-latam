@@ -2,6 +2,7 @@ import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
 import { streamAgentChat } from '@/lib/skipAi'
 import type { DisplayMessage } from '@/lib/skipAi'
+import { stripCitations } from '@/lib/citations'
 
 /**
  * Conversas e mensagens do assistente contratual, persistidas no PocketBase
@@ -50,7 +51,8 @@ export async function listMessages(conversationId: string): Promise<DisplayMessa
   return rows.map((r) => ({
     id: r.id,
     role: (r.role === 'user' ? 'user' : 'assistant') as DisplayMessage['role'],
-    content: r.content,
+    // Mensagens antigas podem ter sido gravadas com referências [1], [2]: limpa ao ler.
+    content: r.role === 'user' ? r.content : stripCitations(r.content),
     created: r.created,
   }))
 }
@@ -117,7 +119,7 @@ async function runAgentTurn(
     signal,
   })
 
-  const content = result.content || assistantContent
+  const content = stripCitations(result.content || assistantContent)
   // O id real da conversa do agente chega no done (result.conversation_id) e
   // também no header X-Conversation-Id.
   const resolvedAgentId =
@@ -241,6 +243,7 @@ export async function editLastUserMessage(
   )
 
   await pb.collection('chat_messages').update(lastUser.id, { content: input.newText })
+  // assistantContent já chega sem referências (runAgentTurn), então é persistido limpo.
   const stale = rows.filter((row) => Number(row.seq) > userSeq)
   await Promise.all(stale.map((row) => pb.collection('chat_messages').delete(row.id)))
   await appendMessage(conversation.id, 'assistant', assistantContent, userSeq + 1)
