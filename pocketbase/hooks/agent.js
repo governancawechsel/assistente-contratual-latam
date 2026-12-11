@@ -166,6 +166,22 @@ routerAdd(
           me: 1,
           algum: 1,
           alguma: 1,
+          // medidas e detalhe: não identificam o objeto da pergunta
+          tamanho: 1,
+          area: 1,
+          dimensao: 1,
+          dimensoes: 1,
+          capacidade: 1,
+          metragem: 1,
+          detalhe: 1,
+          detalhar: 1,
+          explique: 1,
+          explicar: 1,
+          fale: 1,
+          falar: 1,
+          quanto: 1,
+          quanta: 1,
+          sao: 1,
         }
 
         const palavras = []
@@ -189,19 +205,27 @@ routerAdd(
             encodeURIComponent(busca)
           const j = buscarJson(url, 8)
           if (!j || !j.query || !j.query.search) return []
+          // O TÍTULO nomeia o objeto: vale 3; o trecho só desempata.
+          // Sem isso, "tamanho" fazia a busca casar com Maceió e Caruaru em vez
+          // de achar o aeroporto perguntado.
           const saida = []
           for (let i = 0; i < j.query.search.length; i++) {
             const item = j.query.search[i]
             const titulo = limpar(item.title || '')
             const trecho = limpar(String(item.snippet || '').replace(/<[^>]*>/g, ''))
-            const alvo = chave(titulo + ' ' + trecho)
             const tituloChave = chave(titulo)
-            let acertos = 0
+            const trechoChave = chave(trecho)
+            let noTitulo = 0
+            let noTrecho = 0
             for (let k = 0; k < palavras.length; k++) {
-              if (alvo.indexOf(palavras[k]) >= 0) acertos++
-              if (tituloChave.indexOf(palavras[k]) >= 0) acertos += 2
+              if (tituloChave.indexOf(palavras[k]) >= 0) noTitulo++
+              else if (trechoChave.indexOf(palavras[k]) >= 0) noTrecho++
             }
-            saida.push({ titulo: titulo, score: acertos })
+            saida.push({
+              titulo: titulo,
+              score: noTitulo * 3 + noTrecho,
+              noTitulo: noTitulo,
+            })
           }
           saida.sort(function (a, b) {
             return b.score - a.score
@@ -240,11 +264,17 @@ routerAdd(
           }
         }
 
-        // Exige casamento forte; melhor não citar do que citar errado.
-        const minimo = Math.max(2, Math.ceil(palavras.length / 2))
+        // Aceita o artigo quando o TÍTULO cobre boa parte da pergunta; melhor
+        // não citar do que citar o aeroporto errado.
+        const minimoTitulo = Math.max(1, Math.ceil(palavras.length / 2))
         const escolhidos = []
         for (let i = 0; i < achados.length && escolhidos.length < 2; i++) {
-          if (achados[i].score >= minimo) escolhidos.push(achados[i].titulo)
+          if (achados[i].noTitulo >= minimoTitulo || achados[i].noTitulo >= 2) {
+            escolhidos.push(achados[i].titulo)
+          }
+        }
+        if (escolhidos.length === 0 && achados.length > 0 && achados[0].noTitulo >= 1) {
+          escolhidos.push(achados[0].titulo)
         }
 
         const blocos = []

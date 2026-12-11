@@ -10,6 +10,14 @@
  * Wechsel × LATAM. A web serve ao que é genérico — o que é facilities, o que é
  * manutenção predial, o que é um aeroporto, normas e conceitos técnicos.
  *
+ * MONTAGEM DA CONSULTA — o ponto mais importante deste arquivo:
+ * o índice da Wikipédia é baseado em relevância textual. tirar as palavras
+ * "pergunta" e "gramatica", sobrando "tamanho aeroporto ilheus", faz a busca
+ * casar "tamanho" com artigos de aeroporto de Maceió e Caruaru, e o alvo some.
+ * Por isso a consulta usa as palavras de CONTEÚDO, e a frase só entra sem as
+ * palavras interrogativas — além disso, a escolha do artigo premia o título
+ * que contém o termo da pergunta, não o que tem mais palavras em comum.
+ *
  * IMAGENS — o que o CÓDIGO garante (não depende do modelo obedecer):
  * - só entram imagens do Wikimedia Commons, repositório que declara licença em
  *   máquina, o que permite DESCARTAR automaticamente o que não for livre;
@@ -50,7 +58,6 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
       .replace(/\s+/g, ' ')
       .trim()
   }
-  // Remove marcação HTML que vem dentro dos metadados do Commons.
   const semTags = function (s) {
     return limpar(String(s || '').replace(/<[^>]*>/g, ' '))
   }
@@ -74,6 +81,7 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     }
   }
 
+  // Palavras de ligação, interrogativas e o que não é conteúdo.
   const VAZIAS = {
     o: 1,
     a: 1,
@@ -88,6 +96,8 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     em: 1,
     no: 1,
     na: 1,
+    nos: 1,
+    nas: 1,
     que: 1,
     um: 1,
     uma: 1,
@@ -98,8 +108,6 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     ao: 1,
     aos: 1,
     como: 1,
-    qual: 1,
-    quais: 1,
     the: 1,
     of: 1,
     what: 1,
@@ -108,6 +116,26 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     to: 1,
     tem: 1,
     ser: 1,
+    sao: 1,
+    é: 1,
+    me: 1,
+    algum: 1,
+    alguma: 1,
+    // interrogativas — NUNCA servem de termo de busca
+    qual: 1,
+    quais: 1,
+    quanto: 1,
+    quanta: 1,
+    quantos: 1,
+    quantas: 1,
+    quanto_: 1,
+    onde: 1,
+    quando: 1,
+    porque: 1,
+    quem: 1,
+    cujo: 1,
+    sobre: 1,
+    // pedidos de imagem/vídeo, que não descrevem o assunto
     mostra: 1,
     mostrar: 1,
     mostre: 1,
@@ -124,10 +152,27 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     exemplo: 1,
     exemplos: 1,
     ilustracao: 1,
-    me: 1,
-    uma: 1,
-    algum: 1,
-    alguma: 1,
+    ilustração: 1,
+    explique: 1,
+    explicar: 1,
+    detalhe: 1,
+    detalhar: 1,
+    fale: 1,
+    falar: 1,
+    diga: 1,
+    dizer: 1,
+    // palavras de medida que não identificam o objeto
+    tamanho: 1,
+    grande: 1,
+    pequeno: 1,
+    area: 1,
+    área: 1,
+    dimensao: 1,
+    dimensão: 1,
+    dimensoes: 1,
+    dimensões: 1,
+    capacidade: 1,
+    metragem: 1,
   }
 
   const palavrasDe = function (termo) {
@@ -140,13 +185,19 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     return saida
   }
 
-  // Busca títulos e pontua pelo casamento com as palavras da pergunta.
+  /**
+   * Busca na Wikipédia e ordena pelo MELHOR candidato.
+   *
+   * Diferente da versão anterior: o peso principal vai para quantas palavras
+   * da pergunta aparecem no TÍTULO do artigo (o título nomeia o objeto), e o
+   * trecho só desempata. Assim "aeroporto de ilheus" vence Maceió/Caruaru.
+   */
   const wikiBuscar = function (idioma, termo, limite, palavras) {
     const url =
       'https://' +
       idioma +
       '.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=' +
-      (limite || 5) +
+      (limite || 6) +
       '&srsearch=' +
       encodeURIComponent(termo)
     const j = buscarJson(url, 10)
@@ -157,15 +208,24 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
       const item = j.query.search[i]
       const titulo = limpar(item.title || '')
       const trecho = limpar(String(item.snippet || '').replace(/<[^>]*>/g, ''))
-      const alvo = chave(titulo + ' ' + trecho)
       const tituloChave = chave(titulo)
+      const trechoChave = chave(trecho)
 
-      let acertos = 0
+      let noTitulo = 0
+      let noTrecho = 0
       for (let k = 0; k < palavras.length; k++) {
-        if (alvo.indexOf(palavras[k]) >= 0) acertos++
-        if (tituloChave.indexOf(palavras[k]) >= 0) acertos += 2
+        if (tituloChave.indexOf(palavras[k]) >= 0) noTitulo++
+        else if (trechoChave.indexOf(palavras[k]) >= 0) noTrecho++
       }
-      saida.push({ titulo: titulo, score: acertos })
+      // Título vale 3, trecho vale 1.
+      const score = noTitulo * 3 + noTrecho
+
+      saida.push({
+        titulo: titulo,
+        score: score,
+        noTitulo: noTitulo,
+        totalPalavras: palavras.length,
+      })
     }
     saida.sort(function (a, b) {
       return b.score - a.score
@@ -202,8 +262,7 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     return { titulo: j.Heading || termo, texto: texto, fonte: j.AbstractSource || '' }
   }
 
-  // O acervo do Commons é catalogado majoritariamente em inglês: para temas
-  // técnicos recorrentes, busca-se também o equivalente em inglês.
+  // O acervo do Commons é catalogado majoritariamente em inglês.
   const EQUIVALENTES = {
     'manutencao predial': 'building maintenance',
     manutencao: 'maintenance',
@@ -255,13 +314,7 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     return saida
   }
 
-  /**
-   * Busca imagens no Wikimedia Commons — repositório com licença declarada em
-   * máquina, o que permite DESCARTAR automaticamente o que não for livre.
-   *
-   * Devolve só o que passa no filtro de licença E no filtro de assunto. Cada
-   * item traz autor, licença, link da licença e a página do arquivo.
-   */
+  /** Imagens do Commons com licença livre e casamento no título do arquivo. */
   const buscarImagens = function (termoBusca, palavras) {
     const url =
       'https://commons.wikimedia.org/w/api.php?action=query&format=json' +
@@ -273,7 +326,6 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     const j = buscarJson(url, 12)
     if (!j || !j.query || !j.query.pages) return []
 
-    // Licenças livres aceitas (prefixos). Qualquer outra é descartada.
     const LIVRES = [
       'cc0',
       'cc by',
@@ -295,7 +347,6 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
       if (!p || !p.imageinfo || !p.imageinfo[0]) continue
       const ii = p.imageinfo[0]
 
-      // Só formatos que o navegador mostra direto.
       const mime = String(ii.mime || '')
       if (mime && mime.indexOf('image/') !== 0) continue
       if (mime && mime.indexOf('svg') >= 0) continue
@@ -311,7 +362,6 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
       const autor = valor('Artist') || valor('Credit') || 'Autor não informado'
       const tituloArquivo = String(p.title || '').replace(/^File:/i, '')
 
-      // Filtro de licença: sem licença declarada ou fora da lista, descarta.
       const licencaChave = chave(licenca + ' ' + licencaUrl)
       let livre = false
       for (let k = 0; k < LIVRES.length; k++) {
@@ -321,13 +371,9 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
         }
       }
       if (!livre) continue
-      // Arquivo com restrição adicional de uso (marca, personalidade, etc.).
       if (chave(valor('Restrictions')).length > 0) continue
 
-      // Filtro de assunto: o TÍTULO do arquivo precisa falar da pergunta.
-      // A descrição de muitas fotos do Commons é genérica, então ela só ajuda
-      // como desempate — nunca salva sozinha um arquivo fora do tema
-      // ("Teatro Amazonas" saiu para "manutenção predial").
+      // O TÍTULO do arquivo precisa falar da pergunta.
       const tituloChave = chave(tituloArquivo)
       const alvo = chave(tituloArquivo + ' ' + valor('ImageDescription'))
       let noTitulo = 0
@@ -343,7 +389,7 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
         url: String(ii.thumburl || ii.url || ''),
         pagina: String(ii.descriptionurl || ''),
         autor: autor.slice(0, 90),
-        licenca: String(licenca || '').slice(0, 40),
+        licenca: String(licenca || '').slice(0, 80),
         licencaUrl: String(licencaUrl || ''),
         acertos: noTitulo * 2 + acertos,
       })
@@ -354,7 +400,6 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     return saida.slice(0, 3)
   }
 
-  /** Markdown da imagem já com a atribuição embaixo. */
   const markdownImagem = function (img) {
     const alt = limpar(img.titulo)
       .replace(/[\[\]]/g, '')
@@ -371,13 +416,16 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
   const termo = limpar(q).slice(0, 200)
   const palavras = palavrasDe(termo)
 
-  // Usa a Wikipédia do idioma da pergunta; se o casamento for fraco, tenta inglês.
-  let achados = wikiBuscar('pt', termo, 5, palavras)
+  // Consulta à Wikipédia: usa as palavras de conteúdo (sem as interrogativas).
+  // É isso que faz "qual o tamanho do aeroporto de ilheus" virar a busca certa.
+  const consultaWiki = palavras.length > 0 ? palavras.join(' ') : termo
+
+  let achados = wikiBuscar('pt', consultaWiki, 6, palavras)
   let idioma = 'pt'
   let melhor = achados.length > 0 ? achados[0].score : 0
 
   if (melhor === 0 || achados.length === 0) {
-    const en = wikiBuscar('en', termo, 5, palavras)
+    const en = wikiBuscar('en', consultaWiki, 6, palavras)
     if (en.length > 0 && en[0].score >= melhor) {
       achados = en
       idioma = 'en'
@@ -385,12 +433,18 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     }
   }
 
-  // Só aceita artigo com casamento forte: no mínimo 2 acertos e ao menos
-  // metade das palavras da pergunta. Melhor não citar do que citar errado.
-  const minimo = Math.max(2, Math.ceil(palavras.length / 2))
+  // Aceita o artigo só quando o TÍTULO cobre boa parte da pergunta.
+  // Metade das palavras no título já é bom casamento para perguntas curtas.
+  const minimoTitulo = Math.max(1, Math.ceil(palavras.length / 2))
   const escolhidos = []
   for (let i = 0; i < achados.length && escolhidos.length < 2; i++) {
-    if (achados[i].score >= minimo) escolhidos.push(achados[i].titulo)
+    if (achados[i].noTitulo >= minimoTitulo || achados[i].noTitulo >= 2) {
+      escolhidos.push(achados[i].titulo)
+    }
+  }
+  // Se nada casou no título, aceita o primeiro quando ele cobre o termo inteiro.
+  if (escolhidos.length === 0 && achados.length > 0 && achados[0].noTitulo >= 1) {
+    escolhidos.push(achados[0].titulo)
   }
 
   const blocos = []
@@ -417,7 +471,7 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
   }
 
   if (blocos.length === 0) {
-    const d = ddg(termo)
+    const d = ddg(consultaWiki)
     if (d) adicionar(d.titulo, d.texto, d.fonte || 'DuckDuckGo')
   }
 
@@ -430,8 +484,6 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
   let imagens = []
   if (pedeImagem && palavras.length > 0) {
     imagens = buscarImagens(palavras.join(' '), palavras)
-
-    // Segunda (e última) tentativa: o equivalente em inglês do tema.
     if (imagens.length === 0) {
       const equiv = equivalentesDe(chave(termo))
       for (let i = 0; i < equiv.length && imagens.length === 0; i++) {
@@ -441,13 +493,10 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     }
   }
 
-  // Contexto entregue ao modelo: texto + as imagens com a atribuição pronta.
   let blocoImagens = ''
   if (imagens.length > 0) {
     const linhas = []
-    for (let i = 0; i < imagens.length; i++) {
-      linhas.push(markdownImagem(imagens[i]))
-    }
+    for (let i = 0; i < imagens.length; i++) linhas.push(markdownImagem(imagens[i]))
     blocoImagens =
       '\n\nIMAGENS DISPONÍVEIS (Wikimedia Commons, licença livre verificada). ' +
       'Só inclua se a pessoa pediu para ver ou se ajudam de fato a entender o assunto, ' +
@@ -464,8 +513,12 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
 
   return e.json(200, {
     pergunta: q,
+    consulta: consultaWiki,
     idioma: idioma,
     candidatos: achados.length,
+    topo: achados.slice(0, 3).map(function (a) {
+      return { titulo: a.titulo, noTitulo: a.noTitulo, score: a.score }
+    }),
     escolhidos: escolhidos,
     tamanho: contexto.length,
     contexto: contexto,
