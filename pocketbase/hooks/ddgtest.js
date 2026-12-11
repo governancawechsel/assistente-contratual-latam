@@ -1,39 +1,41 @@
 /// <reference path="../pb_data/types.d.ts" />
-// TEMPORÁRIO — compara User-Agents contra o DuckDuckGo.
-routerAdd('GET', '/backend/v1/_ddg', (e) => {
+// TEMPORÁRIO — a busca completa com o mesmo fluxo do _web, mostrando o passo do DDG.
+routerAdd('GET', '/backend/v1/_ddg2', (e) => {
   const termo = e.requestInfo().query?.q || 'facilities'
-  const url =
-    'https://api.duckduckgo.com/?format=json&no_html=1&skip_disambig=1&q=' +
-    encodeURIComponent(termo)
-  const out = { tentativas: [] }
+  const UA =
+    'AssistenteContratualWechsel/1.0 (duvidas sobre contrato de manutencao predial; contato governanca@wechsel.com.br)'
 
-  const UAS = [
-    'AssistenteContratualWechsel/1.0 (contato governanca@wechsel.com.br)',
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36',
-    'curl/8.0',
-  ]
-
-  for (let i = 0; i < UAS.length; i++) {
-    const r = { ua: UAS[i].slice(0, 40) }
+  const buscarJson = function (url, seg) {
     try {
       const res = $http.send({
         url: url,
         method: 'GET',
-        timeout: 15,
-        headers: { 'User-Agent': UAS[i], Accept: 'application/json' },
+        timeout: seg || 10,
+        headers: {
+          'User-Agent': UA,
+          Accept: 'application/json',
+          'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8',
+        },
       })
-      r.status = res.statusCode
-      try {
-        const j = res.json || {}
-        r.heading = String(j.Heading || '').slice(0, 40)
-        r.abstractLen = String(j.AbstractText || '').length
-      } catch (err) {
-        r.semJson = true
-      }
+      if (res.statusCode !== 200) return null
+      return res.json || null
     } catch (err) {
-      r.transporte = String(err).slice(0, 80)
+      return null
     }
-    out.tentativas.push(r)
+  }
+
+  const out = { termo: termo }
+  const url =
+    'https://api.duckduckgo.com/?format=json&no_html=1&skip_disambig=1&q=' +
+    encodeURIComponent(termo)
+
+  // chamada 1: igual à do ddg()
+  const j = buscarJson(url, 10)
+  out.temJson = !!j
+  if (j) {
+    out.heading = String(j.Heading || '').slice(0, 40)
+    out.abstractLen = String(j.AbstractText || '').length
+    out.chaves = Object.keys(j).slice(0, 6)
   }
   return e.json(200, out)
 })
