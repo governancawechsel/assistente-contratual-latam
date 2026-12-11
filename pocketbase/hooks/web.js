@@ -10,13 +10,15 @@
  * Wechsel × LATAM. A web serve ao que é genérico — o que é facilities, o que é
  * manutenção predial, o que é um aeroporto, normas e conceitos técnicos.
  *
- * IMAGENS — regras que o código garante sozinho (não dependem do modelo):
- * - só entram imagens de repositório com licença declarada (Wikimedia Commons);
- * - a licença precisa estar na lista de licenças livres aceitas; qualquer
- *   "todos os direitos reservados", uso restrito ou licença não identificada é
- *   descartada;
- * - autor e licença vão junto, sempre — a atribuição não é opcional;
- * - a imagem é devolvida como Markdown pronto para o site renderizar.
+ * IMAGENS — o que o CÓDIGO garante (não depende do modelo obedecer):
+ * - só entram imagens do Wikimedia Commons, repositório que declara licença em
+ *   máquina, o que permite DESCARTAR automaticamente o que não for livre;
+ * - a licença precisa estar na lista de licenças livres aceitas; "todos os
+ *   direitos reservados" ou licença não identificada é descartada;
+ * - arquivo com restrição adicional de uso é descartado;
+ * - o título do arquivo precisa falar da pergunta (evita foto genérica);
+ * - autor, licença e página de origem vão junto, sempre — a atribuição não é
+ *   opcional, e o Markdown já sai pronto para o site renderizar.
  *
  * Só APIs JSON: corpo HTML grande derruba o processo do backend ao decodificar.
  * O PocketBase executa callbacks em VM separado, então toda a lógica fica
@@ -30,7 +32,7 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
   const querImagem = e.requestInfo().query?.img === '1'
 
   const UA =
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36'
+    'AssistenteContratualWechsel/1.0 (duvidas sobre contrato de manutencao predial; contato governanca@wechsel.com.br)'
   const LIMITE = 2400
 
   // Normaliza só para COMPARAR (sem acento, minúsculo). O texto exibido
@@ -108,6 +110,7 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     ser: 1,
     mostra: 1,
     mostrar: 1,
+    mostre: 1,
     imagem: 1,
     imagens: 1,
     foto: 1,
@@ -117,6 +120,14 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     quero: 1,
     pode: 1,
     poderia: 1,
+    gostaria: 1,
+    exemplo: 1,
+    exemplos: 1,
+    ilustracao: 1,
+    me: 1,
+    uma: 1,
+    algum: 1,
+    alguma: 1,
   }
 
   const palavrasDe = function (termo) {
@@ -191,17 +202,70 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     return { titulo: j.Heading || termo, texto: texto, fonte: j.AbstractSource || '' }
   }
 
+  // O acervo do Commons é catalogado majoritariamente em inglês: para temas
+  // técnicos recorrentes, busca-se também o equivalente em inglês.
+  const EQUIVALENTES = {
+    'manutencao predial': 'building maintenance',
+    manutencao: 'maintenance',
+    predial: 'building',
+    predio: 'building',
+    edificio: 'building',
+    facilities: 'facility management',
+    aeroporto: 'airport',
+    aeroportos: 'airport',
+    terminal: 'airport terminal',
+    pista: 'runway',
+    telhado: 'roof',
+    cobertura: 'roof',
+    elevador: 'elevator',
+    escada: 'staircase',
+    'ar condicionado': 'air conditioning',
+    climatizacao: 'HVAC',
+    refrigeracao: 'refrigeration',
+    gerador: 'electric generator',
+    energia: 'electric power',
+    eletrica: 'electrical installation',
+    eletrico: 'electrical',
+    hidraulica: 'plumbing',
+    hidraulico: 'plumbing',
+    tubulacao: 'piping',
+    esgoto: 'sewage',
+    pintura: 'painting',
+    limpeza: 'cleaning',
+    jardinagem: 'gardening',
+    obra: 'construction site',
+    estrutura: 'structure',
+    concreto: 'concrete',
+    impermeabilizacao: 'waterproofing',
+    incendio: 'fire safety',
+    extintor: 'fire extinguisher',
+    sprinkler: 'fire sprinkler',
+    subestacao: 'electrical substation',
+    'quadro eletrico': 'electrical panel',
+    andaime: 'scaffolding',
+    ferramenta: 'hand tool',
+    epi: 'personal protective equipment',
+  }
+
+  const equivalentesDe = function (termoChave) {
+    const saida = []
+    for (const pt in EQUIVALENTES) {
+      if (termoChave.indexOf(pt) >= 0) saida.push(EQUIVALENTES[pt])
+    }
+    return saida
+  }
+
   /**
    * Busca imagens no Wikimedia Commons — repositório com licença declarada em
    * máquina, o que permite DESCARTAR automaticamente o que não for livre.
    *
-   * Devolve só o que passa no filtro de licença. Cada item traz autor,
-   * licença, link da licença e a página do arquivo (para atribuição).
+   * Devolve só o que passa no filtro de licença E no filtro de assunto. Cada
+   * item traz autor, licença, link da licença e a página do arquivo.
    */
   const buscarImagens = function (termoBusca, palavras) {
     const url =
       'https://commons.wikimedia.org/w/api.php?action=query&format=json' +
-      '&generator=search&gsrnamespace=6&gsrlimit=12' +
+      '&generator=search&gsrnamespace=6&gsrlimit=14' +
       '&gsrsearch=' +
       encodeURIComponent(termoBusca) +
       '&prop=imageinfo&iiprop=url|extmetadata|mime&iiurlwidth=1000'
@@ -217,7 +281,7 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
       'public domain',
       'dominio publico',
       'domínio público',
-      'pd',
+      'pd-',
       'gfdl',
       'fal',
       'art libre',
@@ -257,22 +321,22 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
         }
       }
       if (!livre) continue
-      // Alguns arquivos do Commons têm restrição adicional de uso.
+      // Arquivo com restrição adicional de uso (marca, personalidade, etc.).
       if (chave(valor('Restrictions')).length > 0) continue
 
-      // Casamento com a pergunta: o título do arquivo precisa falar do assunto.
-      // Um acerto isolado deixa passar coisa sem relação ("Teatro Amazonas" para
-      // "manutenção predial"), então exige-se ao menos dois termos, ou um termo
-      // que apareça no título do arquivo.
+      // Filtro de assunto: o TÍTULO do arquivo precisa falar da pergunta.
+      // A descrição de muitas fotos do Commons é genérica, então ela só ajuda
+      // como desempate — nunca salva sozinha um arquivo fora do tema
+      // ("Teatro Amazonas" saiu para "manutenção predial").
       const tituloChave = chave(tituloArquivo)
       const alvo = chave(tituloArquivo + ' ' + valor('ImageDescription'))
-      let acertos = 0
       let noTitulo = 0
+      let acertos = 0
       for (let k = 0; k < palavras.length; k++) {
-        if (alvo.indexOf(palavras[k]) >= 0) acertos++
         if (tituloChave.indexOf(palavras[k]) >= 0) noTitulo++
+        if (alvo.indexOf(palavras[k]) >= 0) acertos++
       }
-      if (acertos < 2 && noTitulo === 0) continue
+      if (noTitulo === 0) continue
 
       saida.push({
         titulo: tituloArquivo,
@@ -281,7 +345,7 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
         autor: autor.slice(0, 90),
         licenca: String(licenca || '').slice(0, 40),
         licencaUrl: String(licencaUrl || ''),
-        acertos: acertos,
+        acertos: noTitulo * 2 + acertos,
       })
     }
     saida.sort(function (a, b) {
@@ -359,15 +423,36 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
 
   // ---- imagens (só quando há indício de que a pessoa quer ver algo) ----
   const pedeImagem =
-    /(imagem|imagens|foto|fotos|figura|ilustra|mostr|exempl|mapa|planta|fachada|vista|como e|como eh)/i.test(
-      chave(q),
+    /(imagem|imagens|foto|fotos|figura|ilustra|mostre|mostra|mostrar|exemplo|mapa|planta|fachada|vista|como e |como eh )/i.test(
+      chave(q) + ' ',
     )
+
   let imagens = []
   if (pedeImagem && palavras.length > 0) {
     imagens = buscarImagens(palavras.join(' '), palavras)
-    if (imagens.length === 0 && palavras.length > 2) {
-      imagens = buscarImagens(palavras.slice(0, 2).join(' '), palavras)
+
+    // Segunda (e última) tentativa: o equivalente em inglês do tema.
+    if (imagens.length === 0) {
+      const equiv = equivalentesDe(chave(termo))
+      for (let i = 0; i < equiv.length && imagens.length === 0; i++) {
+        const palavrasEn = equiv[i].split(' ')
+        imagens = buscarImagens(palavrasEn.join(' '), palavrasEn)
+      }
     }
+  }
+
+  // Contexto entregue ao modelo: texto + as imagens com a atribuição pronta.
+  let blocoImagens = ''
+  if (imagens.length > 0) {
+    const linhas = []
+    for (let i = 0; i < imagens.length; i++) {
+      linhas.push(markdownImagem(imagens[i]))
+    }
+    blocoImagens =
+      '\n\nIMAGENS DISPONÍVEIS (Wikimedia Commons, licença livre verificada). ' +
+      'Só inclua se a pessoa pediu para ver ou se ajudam de fato a entender o assunto, ' +
+      'e copie o Markdown exatamente como está, mantendo a linha de atribuição (autor, licença e origem):\n' +
+      linhas.join('\n')
   }
 
   const contexto =
@@ -384,7 +469,9 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     escolhidos: escolhidos,
     tamanho: contexto.length,
     contexto: contexto,
+    pedeImagem: pedeImagem,
     imagensEncontradas: imagens.length,
+    blocoImagens: blocoImagens,
     imagens: querImagem
       ? imagens.map(function (i) {
           return {
