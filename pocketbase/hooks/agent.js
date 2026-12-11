@@ -468,6 +468,107 @@ routerAdd(
         } else if (textoImagens) {
           perguntaEnviada = message + textoImagens
         }
+
+        // ---- geração de imagem: só com pedido explícito ----
+        const pedeGerar =
+          /(gere|crie|criar|desenhe|desenha|desenhar|produza|produzir) (uma |um |a |o )?(imagem|ilustracao|ilustração|figura|desenho|icone|ícone)/i.test(
+            chv + ' ',
+          )
+        if (pedeGerar) {
+          let chaveImg = ''
+          try {
+            chaveImg = String($secrets.get('OPENAI_API_KEY') || '')
+          } catch (errChave) {
+            chaveImg = ''
+          }
+          let blocoGerada = ''
+          if (!chaveImg) {
+            blocoGerada =
+              '\n\n---\nIMAGEM GERADA: indisponível (geração não configurada). Diga com franqueza que não foi possível gerar agora e ofereça uma foto de fonte livre.'
+          } else {
+            try {
+              const resImg = $http.send({
+                url: 'https://api.openai.com/v1/images/generations',
+                method: 'POST',
+                timeout: 90,
+                headers: {
+                  Authorization: 'Bearer ' + chaveImg,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  model: 'gpt-image-2',
+                  prompt:
+                    limpar(message) +
+                    '. Ilustração limpa e profissional, sem texto, sem letras, sem logotipo, sem marca.',
+                  size: '1024x1024',
+                  n: 1,
+                }),
+              })
+              if (resImg.statusCode !== 200) {
+                let motivo = ''
+                try {
+                  motivo =
+                    resImg.json && resImg.json.error
+                      ? String(resImg.json.error.code || resImg.json.error.message || '')
+                      : ''
+                } catch (errDet) {
+                  motivo = ''
+                }
+                $app
+                  .logger()
+                  .error('imagem: api falhou', 'status', resImg.statusCode, 'motivo', motivo)
+                blocoGerada =
+                  '\n\n---\nIMAGEM GERADA: indisponível (a API de imagem recusou: ' +
+                  (motivo || 'erro ' + resImg.statusCode) +
+                  '). Diga com franqueza que não foi possível gerar a imagem agora. Se o motivo for falta de creditos, diga que a geração está sem créditos e ofereça uma foto de fonte livre.'
+              } else {
+                const dados = resImg.json && resImg.json.data ? resImg.json.data[0] : null
+                let bytesImg = null
+                if (dados && dados.b64_json) {
+                  const bruto = atob(String(dados.b64_json))
+                  const arr = new Uint8Array(bruto.length)
+                  for (let bi = 0; bi < bruto.length; bi++) arr[bi] = bruto.charCodeAt(bi)
+                  bytesImg = arr
+                }
+                if (!bytesImg) {
+                  blocoGerada =
+                    '\n\n---\nIMAGEM GERADA: indisponível (resultado ilegível). Diga com franqueza que não foi possível gerar agora.'
+                } else {
+                  const colImg = $app.findCollectionByNameOrId('imagens_geradas')
+                  const regImg = new Record(colImg)
+                  regImg.set('user_id', userId)
+                  regImg.set('prompt', limpar(message).slice(0, 2000))
+                  regImg.set('modelo', 'gpt-image-2')
+                  regImg.set(
+                    'arquivo',
+                    $filesystem.fileFromBytes(bytesImg, 'imagem-' + Date.now() + '.png'),
+                  )
+                  $app.save(regImg)
+                  const urlImg =
+                    'https://' +
+                    (e.requestInfo().host || '') +
+                    '/api/files/imagens_geradas/' +
+                    regImg.id +
+                    '/' +
+                    encodeURIComponent(regImg.getString('arquivo'))
+                  blocoGerada =
+                    '\n\n---\nIMAGEM GERADA (criada por IA, gpt-image-2, a pedido da pessoa). Apresente em uma frase curta e copie o Markdown exatamente como está, mantendo a identificação de que foi criada por IA:\n![' +
+                    limpar(message)
+                      .replace(/[\[\]]/g, '')
+                      .slice(0, 90) +
+                    '](' +
+                    urlImg +
+                    ')\n  *Imagem criada por IA (gpt-image-2) a partir da descrição do usuário.*'
+                }
+              }
+            } catch (errImg) {
+              $app.logger().error('imagem: falha', 'erro', String(errImg))
+              blocoGerada =
+                '\n\n---\nIMAGEM GERADA: indisponível por falha técnica. Diga com franqueza que não foi possível gerar agora.'
+            }
+          }
+          perguntaEnviada = perguntaEnviada + blocoGerada
+        }
       }
     } catch (errWeb) {
       // Falha na busca nunca impede a resposta: segue só com o contrato.
