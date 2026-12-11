@@ -1,6 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 /**
- * Busca na web — texto e imagem — para o assistente contratual.
+ * Busca na web — texto, ficha técnica, localização e imagem — para o
+ * assistente contratual.
  *
  * O agente hospedado do Skip não tem ferramenta de busca: as "tools" dele só
  * apontam para coleções do banco. Então a busca acontece aqui, no hook, e o
@@ -8,6 +9,15 @@
  *
  * Hierarquia: o CONTRATO continua sendo a referência oficial da relação
  * Wechsel × LATAM. A web serve ao que é genérico.
+ *
+ * FONTES — todas gratuitas, sem chave e sem cadastro:
+ * 1. Wikipédia (pt/en) por `list=search` + `prop=extracts`: texto do verbete.
+ * 2. Infobox da Wikipédia por `action=parse&prop=wikitext`: a FICHA TÉCNICA do
+ *    aeroporto (pista, capacidade, passageiros, IATA/ICAO, administração). Para
+ *    pergunta sobre base da LATAM o dado estruturado vale mais que o texto.
+ * 3. OpenStreetMap/Nominatim: localização e nome oficial do aeródromo.
+ * 4. Wikimedia Commons: imagens, com licença conferida no código.
+ * 5. DuckDuckGo: definição curta, para perífrase.
  *
  * MONTAGEM DA CONSULTA (o que mais custou acertar):
  * o índice da Wikipédia é textual. Mantendo "qual" e "tamanho" na busca,
@@ -23,8 +33,7 @@
  * (é "Gestão de instalações"). A ordem das tentativas resolve:
  * 1. Wikipédia pt com as palavras de conteúdo;
  * 2. Wikipédia en, quando o pt não casar;
- * 3. equivalente em inglês (dicionário abaixo), que é o que acha "Facility
- *    management";
+ * 3. equivalente em inglês (dicionário abaixo), que acha "Facility management";
  * 4. DuckDuckGo para a definição curta.
  *
  * ARMADILHAS DO DUCKDUCKGO (testadas, não supostas):
@@ -291,6 +300,115 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     }
   }
 
+  /**
+   * Ficha técnica do aeroporto, extraída da infobox da Wikipédia.
+   *
+   * Para as bases da LATAM o que interessa não é o texto corrido do artigo, é o
+   * DADO: comprimento de pista, capacidade do terminal, passageiros/ano, código
+   * IATA/ICAO, administração/concessionária. A infobox traz isso de forma
+   * estável, e action=parse com prop=wikitext devolve o wikitexto bruto.
+   */
+  const fichaTecnica = function (idioma, titulo) {
+    const url =
+      'https://' +
+      idioma +
+      '.wikipedia.org/w/api.php?action=parse&format=json&prop=wikitext&section=0&page=' +
+      encodeURIComponent(titulo)
+    const j = buscarJson(url, 12)
+    if (!j || !j.parse || !j.parse.wikitext) return null
+    const wt = String(j.parse.wikitext['*'] || '')
+    if (!wt) return null
+
+    const CAMPOS = [
+      { rotulo: 'IATA', nomes: ['iata'] },
+      { rotulo: 'ICAO', nomes: ['icao'] },
+      { rotulo: 'Comprimento da pista', nomes: ['comprimento', 'length'] },
+      { rotulo: 'Pista', nomes: ['pistas', 'pista', 'runway'] },
+      { rotulo: 'Capacidade', nomes: ['capacidade', 'capacity'] },
+      { rotulo: 'Passageiros', nomes: ['passageiros', 'passengers'] },
+      { rotulo: 'Movimento', nomes: ['movimento', 'movement'] },
+      { rotulo: 'Altitude', nomes: ['altitude', 'elevation'] },
+      { rotulo: 'Administracao', nomes: ['administracao', 'operator', 'owner'] },
+      { rotulo: 'Concessionaria', nomes: ['concessionaria', 'concession'] },
+      { rotulo: 'Cidade servida', nomes: ['serve', 'city_served', 'location'] },
+      { rotulo: 'Inauguracao', nomes: ['inauguracao', 'opened'] },
+    ]
+
+    const achados = []
+    const linhas = wt.split('\n')
+    for (let c = 0; c < CAMPOS.length; c++) {
+      const campo = CAMPOS[c]
+      for (let l = 0; l < linhas.length; l++) {
+        const m = linhas[l].match(/^\s*\|\s*([^=]+?)\s*=\s*(.*)$/)
+        if (!m) continue
+        const nomeCampo = chave(String(m[1]).replace(/[_-]/g, ' '))
+        let bateu = false
+        for (let n = 0; n < campo.nomes.length; n++) {
+          if (nomeCampo.indexOf(chave(campo.nomes[n])) >= 0) {
+            bateu = true
+            break
+          }
+        }
+        if (!bateu) continue
+        let valor = String(m[2] || '')
+        // limpa link wiki, predefinição, referência e negrito
+        valor = valor.replace(/\[\[[^\]|]*\|([^\]]*)\]\]/g, '$1')
+        valor = valor.replace(/\[\[|\]\]/g, '')
+        valor = valor.replace(/\{\{[^{}]*\}\}/g, '')
+        valor = valor.replace(/<ref[^>]*>[\s\S]*?<\/ref>/g, '')
+        valor = valor.replace(/<ref[^>]*\/>/g, '')
+        valor = valor.replace(/'{2,}/g, '')
+        valor = semTags(valor)
+        if (valor && valor.length <= 160) achados.push(campo.rotulo + ': ' + valor)
+        break
+      }
+    }
+    if (achados.length === 0) return null
+    return achados
+  }
+
+  /**
+   * Localização pelo OpenStreetMap (Nominatim) — sem chave e sem cadastro.
+   * Liga a pergunta ao lugar físico: acha o aeródromo de uma cidade e devolve
+   * a coordenada, que serve para conferir onde a base está.
+   */
+  const localizacaoOsm = function (consulta) {
+    const url =
+      'https://nominatim.openstreetmap.org/search?format=json&limit=2&q=' +
+      encodeURIComponent(consulta)
+    let res
+    try {
+      res = $http.send({
+        url: url,
+        method: 'GET',
+        timeout: 10,
+        headers: { 'User-Agent': UA, Accept: 'application/json' },
+      })
+    } catch (err) {
+      return []
+    }
+    if (res.statusCode !== 200) return []
+    let lista = null
+    try {
+      lista = res.json || null
+    } catch (err) {
+      return []
+    }
+    if (!lista || !lista.length) return []
+    const saida = []
+    for (let i = 0; i < lista.length; i++) {
+      const item = lista[i]
+      if (!item || !item.display_name) continue
+      saida.push({
+        nome: String(item.display_name).split(',')[0].slice(0, 90),
+        completo: String(item.display_name).slice(0, 160),
+        lat: String(item.lat || '').slice(0, 9),
+        lon: String(item.lon || '').slice(0, 9),
+      })
+    }
+    return saida
+  }
+
   // Equivalente em inglês: o acervo do Commons e a Wikipédia em inglês usam
   // esses termos, e é o que resolve perífrase em português.
   const EQUIVALENTES = {
@@ -494,6 +612,26 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
     }
   }
 
+  // Ficha técnica: quando o artigo escolhido é de aeroporto, a infobox traz o
+  // dado que realmente responde pergunta de base (pista, capacidade, IATA).
+  let ficha = null
+  if (escolhidos.length > 0) {
+    ficha = fichaTecnica(idioma, escolhidos[0])
+    if (ficha && ficha.length > 0) {
+      const linhas = []
+      for (let i = 0; i < ficha.length; i++) linhas.push('  - ' + ficha[i])
+      blocos.push(
+        '- Ficha técnica de ' +
+          escolhidos[0] +
+          ' (infobox da Wikipédia, ' +
+          (idioma === 'pt' ? 'pt' : 'en') +
+          '):\n' +
+          linhas.join('\n'),
+      )
+      total += 120
+    }
+  }
+
   let ddgEstado = 'nao-tentado'
   if (blocos.length === 0 || melhor <= 1) {
     const dDdg = ddg(termo)
@@ -504,6 +642,32 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
       adicionar(dDdg.titulo, dDdg.texto, dDdg.fonte || 'DuckDuckGo')
     } else {
       ddgEstado = 'sem-definicao'
+    }
+  }
+
+  // Localização no OpenStreetMap: para pergunta sobre base/aeroporto, a
+  // coordenada e o nome oficial do aeródromo ajudam a situar a resposta.
+  const pedeLugar =
+    /(base|bases|aeroporto|aerodromo|aeródromo|onde fica|localiza|endereco|endereço|coordenada)/i.test(
+      chave(q) + ' ',
+    )
+  let local = []
+  if (pedeLugar && palavras.length > 0) {
+    local = localizacaoOsm(palavras.join(' '))
+    if (local.length > 0) {
+      const l0 = local[0]
+      blocos.push(
+        '- Localização (OpenStreetMap/Nominatim): ' +
+          l0.nome +
+          ' — coordenadas ' +
+          l0.lat +
+          ', ' +
+          l0.lon +
+          ' (' +
+          l0.completo +
+          ')',
+      )
+      total += 140
     }
   }
 
@@ -570,6 +734,8 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
       return { titulo: a.titulo, noTitulo: a.noTitulo, score: a.score }
     }),
     escolhidos: escolhidos,
+    ficha: ficha,
+    local: local,
     tamanho: contexto.length,
     contexto: contexto,
     pedeImagem: pedeImagem,
