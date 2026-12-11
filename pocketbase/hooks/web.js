@@ -261,12 +261,18 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
       if (chave(valor('Restrictions')).length > 0) continue
 
       // Casamento com a pergunta: o título do arquivo precisa falar do assunto.
+      // Um acerto isolado deixa passar coisa sem relação ("Teatro Amazonas" para
+      // "manutenção predial"), então exige-se ao menos dois termos, ou um termo
+      // que apareça no título do arquivo.
+      const tituloChave = chave(tituloArquivo)
       const alvo = chave(tituloArquivo + ' ' + valor('ImageDescription'))
       let acertos = 0
+      let noTitulo = 0
       for (let k = 0; k < palavras.length; k++) {
         if (alvo.indexOf(palavras[k]) >= 0) acertos++
+        if (tituloChave.indexOf(palavras[k]) >= 0) noTitulo++
       }
-      if (acertos < 1) continue
+      if (acertos < 2 && noTitulo === 0) continue
 
       saida.push({
         titulo: tituloArquivo,
