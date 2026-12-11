@@ -14,7 +14,10 @@
  * "qual o tamanho do aeroporto de ilheus" casava com artigos de Maceió e
  * Caruaru, e o alvo sumia. Por isso:
  * - a consulta usa as palavras de CONTEÚDO (sem interrogativas nem medidas);
- * - a escolha do artigo premia o TÍTULO, que nomeia o objeto da pergunta.
+ * - a escolha do artigo premia o TÍTULO, que nomeia o objeto da pergunta;
+ * - o resultado mantém a ordem da escolha (a API devolve as páginas em ordem
+ *   arbitrária, e sem reordenar o trecho da "Lista de aeroportos" vinha antes
+ *   do artigo do aeroporto perguntado).
  *
  * PERÍFRASE: "o que é facilities" não tem artigo em português com esse título
  * (é "Gestão de instalações"). A ordem das tentativas resolve:
@@ -231,12 +234,26 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
       encodeURIComponent(titulos.join('|'))
     const j = buscarJson(url, 12)
     if (!j || !j.query || !j.query.pages) return []
-    const saida = []
+
+    // A API devolve as páginas em ordem arbitrária de id. Aqui o resultado é
+    // reordenado conforme a ordem pedida — essa ordem JÁ é a relevância
+    // calculada, e sem isso o trecho da "Lista de aeroportos" vinha antes do
+    // artigo do aeroporto perguntado.
+    const porTitulo = {}
     const chaves = Object.keys(j.query.pages)
     for (let i = 0; i < chaves.length; i++) {
       const p = j.query.pages[chaves[i]]
-      if (p && p.extract) saida.push({ titulo: p.title, texto: p.extract })
+      if (p && p.extract) porTitulo[chave(p.title)] = { titulo: p.title, texto: p.extract }
     }
+    const saida = []
+    for (let k = 0; k < titulos.length; k++) {
+      const achado = porTitulo[chave(titulos[k])]
+      if (achado) {
+        saida.push(achado)
+        delete porTitulo[chave(titulos[k])]
+      }
+    }
+    for (const t in porTitulo) saida.push(porTitulo[t])
     return saida
   }
 
@@ -517,9 +534,9 @@ routerAdd('GET', '/backend/v1/_web', (e) => {
   if (pedeImagem && palavras.length > 0) {
     imagens = buscarImagens(palavras.join(' '), palavras)
     if (imagens.length === 0) {
-      const equiv2 = equivalentesDe(chave(termo))
-      for (let i = 0; i < equiv2.length && imagens.length === 0; i++) {
-        const palavrasEn = equiv2[i].split(' ')
+      const equivImg = equivalentesDe(chave(termo))
+      for (let i = 0; i < equivImg.length && imagens.length === 0; i++) {
+        const palavrasEn = equivImg[i].split(' ')
         imagens = buscarImagens(palavrasEn.join(' '), palavrasEn)
       }
     }
