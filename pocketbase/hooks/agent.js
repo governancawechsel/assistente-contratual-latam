@@ -733,6 +733,114 @@ routerAdd(
       $app.logger().error('bases: falha ao ler a coleção', 'erro', String(errBases))
     }
 
+    // ---- FONTES ESTRUTURADAS (organograma, vínculos) ----
+    // Diagrama e tabela visual chegam desmontados ao índice: o par cargo↔nome se
+    // perde. Estas fontes já vêm montadas por linha e são injetadas inteiras
+    // quando a pergunta é de responsabilidade.
+    try {
+      const chvOrg = String(message || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim()
+
+      const pergResponsavel =
+        /(responsavel|responsaveis|quem responde|quem cuida|quem faz|quem e o|quem sao|a cargo de|encarregad|organograma|hierarquia|estrutura da equipe|estrutura do time|diretor|coordenador|coordenacao|supervisor|supervisao|gestao contratual|lider|chefe|reporta a)/i.test(
+          chvOrg + ' ',
+        )
+
+      if (pergResponsavel) {
+        const fontesEst = $app.findRecordsByFilter('fontes_estruturadas', '', 'tipo', 20, 0)
+        const blocosEst = []
+        for (let i = 0; i < fontesEst.length; i++) {
+          const f = fontesEst[i]
+          const gatilhos = String(f.getString('gatilhos') || '')
+          const tipo = f.getString('tipo')
+          // Casa pelo gatilho da fonte OU pelo tipo; o organograma entra sempre
+          // que a pergunta é de responsabilidade, porque é a fonte canônica disso.
+          let casa = tipo === 'organograma'
+          if (!casa && gatilhos) {
+            const lista = gatilhos.split(',')
+            for (let k = 0; k < lista.length; k++) {
+              const g = String(lista[k]).trim().toLowerCase()
+              if (g && chvOrg.indexOf(g) >= 0) {
+                casa = true
+                break
+              }
+            }
+          }
+          if (casa) blocosEst.push(String(f.getString('conteudo') || ''))
+        }
+        if (blocosEst.length > 0) {
+          perguntaEnviada =
+            perguntaEnviada +
+            '\n\n---\nFONTES ESTRUTURADAS DO CONTRATO (organograma e vínculos de responsabilidade, ' +
+            'já montados por linha). Use ESTAS fontes para responder quem responde por cada frente. ' +
+            'Não diga que a informação não consta quando ela está aqui. ' +
+            'Atenção à diferença: o ORGANOGRAMA mostra direção, coordenação e supervisão do projeto; ' +
+            'o campo "gestor" do cadastro de bases é o gestor contratual da base. São coisas diferentes — ' +
+            'se a pergunta for "quem supervisiona", responda pelo organograma; se for "quem é o gestor da base", ' +
+            'pelo cadastro de bases.\n\n' +
+            blocosEst.join('\n\n') +
+            '\n\nFIM DAS FONTES ESTRUTURADAS.'
+        }
+      }
+    } catch (errEst) {
+      $app.logger().error('fontes_estruturadas: falha', 'erro', String(errEst))
+    }
+
+    // ---- DOCUMENTOS NA MEMÓRIA (manifesto) ----
+    // Por que existe: o RAG entrega trechos, não um inventário. Pergunta sobre a
+    // EXISTÊNCIA de um documento não casa vetorialmente com nada útil, e o modelo
+    // respondia "não tenho" para fontes que estão `ready`. Com o manifesto na
+    // mensagem, ele sabe o que tem e responde "sim, tenho — cobre X".
+    // Vem antes da pergunta, porque é contexto sobre a própria base.
+    try {
+      const fontes = $app.findRecordsByFilter('_agent_memory_sources', '', '-created', 60, 0)
+      const linhas = []
+      for (let i = 0; i < fontes.length; i++) {
+        const f = fontes[i]
+        if (f.getString('status') !== 'ready') continue
+        const tipo = f.getString('type')
+        let p = {}
+        try {
+          p = f.get('payload') || {}
+        } catch (errP) {
+          p = {}
+        }
+        const nome = String(p.name || p.title || '').trim()
+        if (!nome) continue
+        // Uma linha do que a fonte cobre, para o agente saber quando ela serve.
+        let resumo = ''
+        if (tipo === 'text') {
+          const txt = String(p.text || '')
+          const primeira = txt.split('\n').find(function (l) {
+            return l.trim().length > 0
+          })
+          resumo = primeira
+            ? String(primeira)
+                .replace(/^#+\s*/, '')
+                .slice(0, 110)
+            : ''
+        }
+        linhas.push('- ' + nome + (resumo ? ' — ' + resumo : ''))
+      }
+      if (linhas.length > 0) {
+        perguntaEnviada =
+          'DOCUMENTOS NA MEMÓRIA (fontes indexadas e prontas nesta base). ' +
+          'Se a pessoa perguntar se você tem um documento, confira ESTA lista antes de responder: ' +
+          'se o nome estiver aqui, você TEM — diga que tem e resuma o que ele cobre. ' +
+          'Nunca diga que não tem um documento que aparece nesta lista. ' +
+          'Se o documento estiver aqui mas o trecho exato não vier na recuperação, diga que o documento existe e ofereça o que dele você conseguir trazer, em vez de negar a existência:\n' +
+          linhas.join('\n') +
+          '\n\n---\n' +
+          perguntaEnviada
+      }
+    } catch (errManifesto) {
+      $app.logger().error('manifesto: falha', 'erro', String(errManifesto))
+    }
+
     // ---- CONTEXTO DA CONVERSA ----
     // O runtime mantém o histórico desta conversa, mas NÃO carrega o que a
     // pessoa perguntou em conversas anteriores. Sem este bloco o agente

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T18:15:09.805Z",
+  "generatedAt": "2026-12-17T14:25:31.075Z",
   "collections": [
     {
       "name": "users",
@@ -238,6 +238,44 @@
           "name": "conteudo",
           "type": "text",
           "required": true,
+          "system": false
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "fontes_estruturadas",
+      "type": "base",
+      "apiRules": {
+        "list": null,
+        "view": null,
+        "create": null,
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "tipo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "titulo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "conteudo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "gatilhos",
+          "type": "text",
+          "required": false,
           "system": false
         }
       ],
