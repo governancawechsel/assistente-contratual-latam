@@ -749,10 +749,48 @@ routerAdd(
       // "supervisor" e "supervisao" e por isso "quem SUPERVISIONA a base MRO" não
       // casava — a forma verbal ficou de fora. Radical cobre a família inteira
       // (supervis-or / supervis-ão / supervis-ionar / supervis-ionado).
-      const pergResponsavel =
+      const fontesEst = $app.findRecordsByFilter('fontes_estruturadas', '', 'tipo', 20, 0)
+      let pergResponsavel =
         /(respons|quem responde|quem cuida|quem faz|quem manda|quem e o|quem sao|a cargo de|encarreg|organograma|hierarquia|estrutura da equipe|estrutura do time|diret|coorden|cordenad|supervis|gestao contratual|gestor|lider|chef|reporta a|comanda)/i.test(
           chvOrg + ' ',
         )
+
+      // Terceiro caminho — o NOME de uma pessoa do organograma aparece na
+      // pergunta. "qual o cargo da Tawany?" não tem palavra de assunto nenhuma,
+      // mas o nome é referência direta ao objeto, então a fonte entra. Os nomes
+      // saem das próprias linhas da fonte (não envelhecem).
+      if (!pergResponsavel) {
+        try {
+          const candidatas = $app.findRecordsByFilter('fontes_estruturadas', '', 'tipo', 20, 0)
+          const normas = String(message || '')
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+          for (let i = 0; i < candidatas.length && !pergResponsavel; i++) {
+            const texto = String(candidatas[i].getString('conteudo') || '')
+              .toLowerCase()
+              .normalize('NFD')
+              .replace(/[\u0300-\u036f]/g, '')
+            const linhas = texto.split('\n')
+            for (let k = 0; k < linhas.length; k++) {
+              const l = linhas[k]
+              if (l.indexOf('- ') !== 0) continue
+              // Nome = texto antes do primeiro " — " da linha.
+              const nome = l
+                .replace(/^-[ ]*/, '')
+                .split(' — ')[0]
+                .trim()
+              if (nome.length < 4) continue
+              if (normas.indexOf(nome) >= 0) {
+                pergResponsavel = true
+                break
+              }
+            }
+          }
+        } catch (errNome) {
+          // sem as fontes, segue só com o gatilho por radical
+        }
+      }
 
       if (pergResponsavel) {
         const fontesEst = $app.findRecordsByFilter('fontes_estruturadas', '', 'tipo', 20, 0)
