@@ -4,14 +4,24 @@ import {
   Plus,
   Home,
   Folder,
-  Clock,
   LogOut,
   MessagesSquare,
   Settings,
   MessageSquare,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
 } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
 import { listConversations, type Conversation } from '@/services/conversations'
+import {
+  listTemas,
+  createTema,
+  updateTema,
+  deleteTema,
+  TEMAS_SUGERIDOS,
+  type Tema,
+} from '@/services/temas'
 import { useRealtime } from '@/hooks/use-realtime'
 import {
   Sidebar,
@@ -26,17 +36,19 @@ import {
   SidebarMenuItem,
   SidebarTrigger,
 } from '@/components/ui/sidebar'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { WechselLogo } from '@/components/WechselLogo'
 import { AccountSettingsDialog } from '@/components/account/AccountSettingsDialog'
+import { TemaDialog } from '@/components/TemaDialog'
 import { getUserInitials } from '@/lib/auth-service'
 import { toast } from 'sonner'
-
-const THEMES = [
-  { id: '1', title: 'Escopo e SLA', icon: Folder },
-  { id: '2', title: 'PMOC e rondas', icon: Folder },
-]
 
 export function AppSidebar() {
   const location = useLocation()
@@ -44,6 +56,9 @@ export function AppSidebar() {
   const navigate = useNavigate()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [conversations, setConversations] = useState<Conversation[]>([])
+  const [temas, setTemas] = useState<Tema[]>([])
+  const [temaDialogOpen, setTemaDialogOpen] = useState(false)
+  const [temaEmEdicao, setTemaEmEdicao] = useState<Tema | null>(null)
 
   // Histórico real: recarrega quando a identidade PocketBase fica pronta e a
   // cada evento do PocketBase (nova conversa criada em outra aba/stream).
@@ -62,17 +77,58 @@ export function AppSidebar() {
       .catch(() => setConversations([]))
   }
 
+  function refreshTemas() {
+    if (!pocketbaseIdentity) return
+    listTemas(pocketbaseIdentity.pbUserId)
+      .then(setTemas)
+      .catch(() => setTemas([]))
+  }
+
   useEffect(() => {
     refreshConversations()
+    refreshTemas()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pocketbaseIdentity?.pbUserId])
 
   function handleSignOut() {
     signOut()
     setConversations([])
+    setTemas([])
     toast.success('Você saiu da sua conta.', {
       action: { label: 'Entrar novamente', onClick: () => navigate('/login') },
     })
+  }
+
+  // Abrir um tema = consulta nova com a orientação pronta no campo de mensagem.
+  // O rascunho vai por query string (?draft=), que a página de chat já lê.
+  function abrirTema(tema: Tema) {
+    navigate(`/chat/nova?draft=${encodeURIComponent(tema.orientacao)}`)
+  }
+
+  async function handleSalvarTema(titulo: string, orientacao: string) {
+    if (!pocketbaseIdentity) return
+    try {
+      if (temaEmEdicao) {
+        await updateTema(temaEmEdicao.id, { titulo, orientacao })
+        toast.success('Tema atualizado.')
+      } else {
+        await createTema(pocketbaseIdentity.pbUserId, titulo, orientacao)
+        toast.success('Tema criado.')
+      }
+      refreshTemas()
+    } catch {
+      toast.error('Não foi possível salvar o tema.')
+    }
+  }
+
+  async function handleExcluirTema(tema: Tema) {
+    try {
+      await deleteTema(tema.id)
+      toast.success('Tema removido.')
+      refreshTemas()
+    } catch {
+      toast.error('Não foi possível remover o tema.')
+    }
   }
 
   return (
@@ -121,18 +177,68 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupLabel className="text-white/35 flex justify-between items-center group/label">
             Temas
-            <Plus className="w-3 h-3 opacity-0 group-hover/label:opacity-100 cursor-pointer" />
+            <button
+              type="button"
+              aria-label="Adicionar tema"
+              title="Adicionar tema"
+              onClick={() => {
+                setTemaEmEdicao(null)
+                setTemaDialogOpen(true)
+              }}
+              className="p-1 rounded-md text-white/40 hover:text-[#14CDD7] hover:bg-[#14CDD7]/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14CDD7]/50"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {THEMES.map((item) => (
-                <SidebarMenuItem key={item.id}>
+              {temas.length === 0 && (
+                <p className="px-2 py-1.5 text-xs text-white/30">
+                  Nenhum tema ainda. Use + para criar o primeiro.
+                </p>
+              )}
+              {temas.map((tema) => (
+                <SidebarMenuItem key={tema.id}>
                   <SidebarMenuButton asChild>
-                    <a href="#" className="text-white/70">
-                      <item.icon className="w-4 h-4 text-[#14CDD7]/70" />
-                      <span>{item.title}</span>
-                    </a>
+                    <button
+                      type="button"
+                      onClick={() => abrirTema(tema)}
+                      className="text-white/70 w-full text-left"
+                      title={tema.orientacao}
+                    >
+                      <Folder className="w-4 h-4 text-[#14CDD7]/70 shrink-0" />
+                      <span className="truncate">{tema.titulo}</span>
+                    </button>
                   </SidebarMenuButton>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label={`Opções do tema ${tema.titulo}`}
+                        className="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded-md text-white/30 hover:text-white hover:bg-white/10 opacity-0 group-hover/menu-item:opacity-100 focus:opacity-100 transition-opacity"
+                      >
+                        <MoreHorizontal className="w-3.5 h-3.5" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-40">
+                      <DropdownMenuItem
+                        onClick={() => {
+                          setTemaEmEdicao(tema)
+                          setTemaDialogOpen(true)
+                        }}
+                      >
+                        <Pencil className="w-3.5 h-3.5 mr-2" />
+                        Editar
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => handleExcluirTema(tema)}
+                        className="text-[#FF7A85] focus:text-[#FF7A85]"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 mr-2" />
+                        Excluir
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>
@@ -224,6 +330,12 @@ export function AppSidebar() {
       </SidebarFooter>
 
       <AccountSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <TemaDialog
+        open={temaDialogOpen}
+        onOpenChange={setTemaDialogOpen}
+        tema={temaEmEdicao}
+        onSave={handleSalvarTema}
+      />
     </Sidebar>
   )
 }
