@@ -79,8 +79,24 @@ export function AppSidebar() {
 
   function refreshTemas() {
     if (!pocketbaseIdentity) return
-    listTemas(pocketbaseIdentity.pbUserId)
-      .then(setTemas)
+    const userId = pocketbaseIdentity.pbUserId
+    listTemas(userId)
+      .then(async (lista) => {
+        // Primeira vez da pessoa: semeia os dois temas que antes eram fixos no
+        // código, para a aba não nascer vazia e ninguém perder o que já usava.
+        if (lista.length === 0) {
+          try {
+            const criados = await Promise.all(
+              TEMAS_SUGERIDOS.map((t) => createTema(userId, t.titulo, t.orientacao)),
+            )
+            setTemas(criados)
+            return
+          } catch {
+            // se a criação falhar, mostra a lista vazia com a dica do "+"
+          }
+        }
+        setTemas(lista)
+      })
       .catch(() => setTemas([]))
   }
 
@@ -175,7 +191,7 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup>
-          <SidebarGroupLabel className="text-white/35 flex justify-between items-center group/label">
+          <SidebarGroupLabel className="text-white/35 flex justify-between items-center">
             Temas
             <button
               type="button"
@@ -203,7 +219,7 @@ export function AppSidebar() {
                     <button
                       type="button"
                       onClick={() => abrirTema(tema)}
-                      className="text-white/70 w-full text-left"
+                      className="text-white/70 w-full text-left pr-7"
                       title={tema.orientacao}
                     >
                       <Folder className="w-4 h-4 text-[#14CDD7]/70 shrink-0" />
