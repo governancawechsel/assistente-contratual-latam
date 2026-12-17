@@ -965,16 +965,20 @@ routerAdd(
           erroPayload = String(errP)
           p = {}
         }
-        const item = {
+        let bruto = ''
+        try {
+          bruto = JSON.stringify(p).slice(0, 260)
+        } catch (errJ) {
+          bruto = 'nao serializavel'
+        }
+        saida.itens.push({
           type: f.getString('type'),
           status: f.getString('status'),
           tipoPayload: typeof p,
-          nome: String(p.name || p.title || ''),
+          chaves: Object.keys(p || {}).join(','),
+          bruto: bruto,
           erroPayload: erroPayload,
-          temTexto: !!p.text,
-        }
-        if (item.nome || item.temTexto) saida.lidos++
-        saida.itens.push(item)
+        })
       }
     } catch (err) {
       saida.erro = String(err)
