@@ -944,6 +944,46 @@ routerAdd(
   $apis.requireAuth(),
 )
 
+// Diagnóstico: mostra o que o manifesto da memória consegue ler.
+// Existe porque o bloco DOCUMENTOS NA MEMÓRIA não apareceu no chat e é preciso
+// saber se a falha é na leitura da coleção ou na montagem do texto.
+routerAdd(
+  'GET',
+  '/backend/v1/_diag/memoria',
+  (e) => {
+    const saida = { total: 0, lidos: 0, itens: [], erro: '' }
+    try {
+      const fontes = $app.findRecordsByFilter('_agent_memory_sources', '', '-created', 60, 0)
+      saida.total = fontes.length
+      for (let i = 0; i < fontes.length; i++) {
+        const f = fontes[i]
+        let p = {}
+        let erroPayload = ''
+        try {
+          p = f.get('payload') || {}
+        } catch (errP) {
+          erroPayload = String(errP)
+          p = {}
+        }
+        const item = {
+          type: f.getString('type'),
+          status: f.getString('status'),
+          tipoPayload: typeof p,
+          nome: String(p.name || p.title || ''),
+          erroPayload: erroPayload,
+          temTexto: !!p.text,
+        }
+        if (item.nome || item.temTexto) saida.lidos++
+        saida.itens.push(item)
+      }
+    } catch (err) {
+      saida.erro = String(err)
+    }
+    return e.json(200, saida)
+  },
+  $apis.requireAuth(),
+)
+
 routerAdd(
   'GET',
   '/backend/v1/agent/conversations',
