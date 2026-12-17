@@ -745,8 +745,12 @@ routerAdd(
         .replace(/\s+/g, ' ')
         .trim()
 
+      // Gatilho por RADICAL, não por palavra completa. A primeira versão listava
+      // "supervisor" e "supervisao" e por isso "quem SUPERVISIONA a base MRO" não
+      // casava — a forma verbal ficou de fora. Radical cobre a família inteira
+      // (supervis-or / supervis-ão / supervis-ionar / supervis-ionado).
       const pergResponsavel =
-        /(responsavel|responsaveis|quem responde|quem cuida|quem faz|quem e o|quem sao|a cargo de|encarregad|organograma|hierarquia|estrutura da equipe|estrutura do time|diretor|coordenador|coordenacao|supervisor|supervisao|gestao contratual|lider|chefe|reporta a)/i.test(
+        /(respons|quem responde|quem cuida|quem faz|quem manda|quem e o|quem sao|a cargo de|encarreg|organograma|hierarquia|estrutura da equipe|estrutura do time|diret|coorden|cordenad|supervis|gestao contratual|gestor|lider|chef|reporta a|comanda)/i.test(
           chvOrg + ' ',
         )
 
