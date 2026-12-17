@@ -1,17 +1,60 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Share, Star, Settings, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { AccountSettingsDialog } from '@/components/account/AccountSettingsDialog'
+import { setConversationFavorited, type Conversation } from '@/services/conversations'
+import { toast } from 'sonner'
+import pb from '@/lib/pocketbase/client'
 
 export function Header() {
   const location = useLocation()
+  const { id: conversationId } = useParams<{ id: string }>()
   const isChat = location.pathname.startsWith('/chat')
   const isMobile = useIsMobile()
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [favorited, setFavorited] = useState(false)
+  const [salvando, setSalvando] = useState(false)
+
+  // A estrela do cabeçalho age sobre a conversa aberta. "/chat/nova" (ou sem id)
+  // ainda não existe no banco, então não há o que favoritar.
+  const conversaAberta = isChat && !!conversationId && conversationId !== 'nova'
+
+  useEffect(() => {
+    setFavorited(false)
+    if (!conversaAberta) return
+    let cancelled = false
+    pb.collection('chat_conversations')
+      .getOne<Conversation>(conversationId!)
+      .then((conv) => {
+        if (!cancelled) setFavorited(!!conv.favorited)
+      })
+      .catch(() => {
+        if (!cancelled) setFavorited(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [conversationId, conversaAberta])
+
+  async function handleFavoritar() {
+    if (!conversaAberta || salvando) return
+    const novo = !favorited
+    setFavorited(novo) // responde na hora; desfaz se o banco recusar
+    setSalvando(true)
+    try {
+      await setConversationFavorited(conversationId!, novo)
+      toast.success(novo ? 'Conversa favoritada.' : 'Conversa removida das favoritas.')
+    } catch {
+      setFavorited(!novo)
+      toast.error('Não foi possível atualizar o favorito.')
+    } finally {
+      setSalvando(false)
+    }
+  }
 
   return (
     <header className="flex items-center justify-between gap-3 px-4 h-16 shrink-0 sticky top-0 z-40 border-b border-white/[0.04] bg-[#001336]/40 backdrop-blur-xl">
@@ -50,10 +93,22 @@ export function Header() {
         <Button
           variant="ghost"
           size="icon"
-          className="rounded-full text-white/60 hover:text-white hover:bg-white/10"
-          aria-label="Favoritar"
+          onClick={handleFavoritar}
+          disabled={!conversaAberta || salvando}
+          aria-label={favorited ? 'Remover das favoritas' : 'Favoritar conversa'}
+          aria-pressed={favorited}
+          title={
+            conversaAberta
+              ? favorited
+                ? 'Remover das favoritas'
+                : 'Favoritar conversa'
+              : 'Envie a primeira mensagem para poder favoritar'
+          }
+          className={`rounded-full hover:bg-white/10 disabled:opacity-40 ${
+            favorited ? 'text-[#CCF224] hover:text-[#CCF224]' : 'text-white/60 hover:text-white'
+          }`}
         >
-          <Star className="w-4 h-4" />
+          <Star className={`w-4 h-4 ${favorited ? 'fill-current' : ''}`} />
         </Button>
         <Button
           variant="ghost"

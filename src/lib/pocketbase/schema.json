@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T18:16:34.364Z",
+  "generatedAt": "2026-12-17T19:40:57.333Z",
   "collections": [
     {
       "name": "users",
@@ -101,6 +101,12 @@
         {
           "name": "agent_conversation_id",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "favorited",
+          "type": "bool",
           "required": false,
           "system": false
         }

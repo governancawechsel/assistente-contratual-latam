@@ -20,6 +20,8 @@ export interface Conversation extends RecordModel {
   last_message_at: string
   /** Id da conversa no runtime do agente (nativo Skip Cloud). Vazio = nunca conversou. */
   agent_conversation_id?: string
+  /** Conversa marcada com a estrela: aparece na seção "Favoritas" da barra lateral. */
+  favorited?: boolean
 }
 
 export interface ChatMessageRow extends RecordModel {
@@ -41,6 +43,17 @@ export async function listConversations(userId: string): Promise<Conversation[]>
     filter: `user_id = "${userId}"`,
     sort: '-updated',
   })
+}
+
+/**
+ * Marca ou desmarca a conversa como favorita.
+ * Devolve o registro atualizado para a tela refletir o estado real do banco.
+ */
+export async function setConversationFavorited(
+  conversationId: string,
+  favorited: boolean,
+): Promise<Conversation> {
+  return pb.collection('chat_conversations').update<Conversation>(conversationId, { favorited })
 }
 
 export async function listMessages(conversationId: string): Promise<DisplayMessage[]> {

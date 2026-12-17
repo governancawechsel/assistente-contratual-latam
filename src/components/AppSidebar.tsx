@@ -11,9 +11,14 @@ import {
   MoreHorizontal,
   Pencil,
   Trash2,
+  Star,
 } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
-import { listConversations, type Conversation } from '@/services/conversations'
+import {
+  listConversations,
+  setConversationFavorited,
+  type Conversation,
+} from '@/services/conversations'
 import {
   listTemas,
   createTema,
@@ -147,6 +152,69 @@ export function AppSidebar() {
     }
   }
 
+  // Favoritar: marca na hora (a estrela responde sem esperar a rede) e desfaz
+  // se o banco recusar, para a tela nunca mostrar um estado que não foi salvo.
+  async function handleFavoritar(conversation: Conversation) {
+    const novo = !conversation.favorited
+    setConversations((prev) =>
+      prev.map((c) => (c.id === conversation.id ? { ...c, favorited: novo } : c)),
+    )
+    try {
+      await setConversationFavorited(conversation.id, novo)
+      toast.success(novo ? 'Conversa favoritada.' : 'Conversa removida das favoritas.')
+    } catch {
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === conversation.id ? { ...c, favorited: conversation.favorited } : c,
+        ),
+      )
+      toast.error('Não foi possível atualizar o favorito.')
+    }
+  }
+
+  const favoritas = conversations.filter((c) => c.favorited)
+  const historico = conversations.filter((c) => !c.favorited)
+
+  function renderConversa(conversation: Conversation) {
+    const ativa = location.pathname === `/chat/${conversation.id}`
+    return (
+      <SidebarMenuItem key={conversation.id}>
+        <SidebarMenuButton asChild isActive={ativa}>
+          <Link to={`/chat/${conversation.id}`} className="text-white/70 pr-7">
+            <MessageSquare
+              className={`w-4 h-4 shrink-0 ${
+                conversation.favorited ? 'text-[#CCF224]' : 'text-white/30'
+              }`}
+            />
+            <span className="truncate">{conversation.title}</span>
+          </Link>
+        </SidebarMenuButton>
+        <button
+          type="button"
+          aria-label={
+            conversation.favorited
+              ? `Remover ${conversation.title} das favoritas`
+              : `Favoritar ${conversation.title}`
+          }
+          aria-pressed={!!conversation.favorited}
+          title={conversation.favorited ? 'Remover das favoritas' : 'Favoritar'}
+          onClick={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            handleFavoritar(conversation)
+          }}
+          className={`absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded-md transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCF224]/50 ${
+            conversation.favorited
+              ? 'text-[#CCF224] opacity-100 hover:bg-[#CCF224]/10'
+              : 'text-white/30 opacity-0 group-hover/menu-item:opacity-100 hover:text-[#CCF224] hover:bg-white/10 focus:opacity-100'
+          }`}
+        >
+          <Star className={`w-3.5 h-3.5 ${conversation.favorited ? 'fill-current' : ''}`} />
+        </button>
+      </SidebarMenuItem>
+    )
+  }
+
   return (
     <Sidebar className="border-none md:border-r md:border-r-white/[0.06] bg-[#000E29]/80 backdrop-blur-xl">
       <SidebarHeader className="p-4 space-y-4">
@@ -261,6 +329,18 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
+        {favoritas.length > 0 && (
+          <SidebarGroup>
+            <SidebarGroupLabel className="text-white/35 flex items-center gap-1.5">
+              <Star className="w-3 h-3 text-[#CCF224] fill-current" />
+              Favoritas
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>{favoritas.map(renderConversa)}</SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
+
         <SidebarGroup>
           <SidebarGroupLabel className="text-white/35">Histórico</SidebarGroupLabel>
           <SidebarGroupContent>
@@ -270,19 +350,7 @@ export function AppSidebar() {
                   Nenhuma conversa ainda. Envie a primeira mensagem para começar.
                 </p>
               )}
-              {conversations.map((conversation) => (
-                <SidebarMenuItem key={conversation.id}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={location.pathname === `/chat/${conversation.id}`}
-                  >
-                    <Link to={`/chat/${conversation.id}`} className="text-white/70">
-                      <MessageSquare className="w-4 h-4 text-white/30 shrink-0" />
-                      <span className="truncate">{conversation.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {historico.map(renderConversa)}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
