@@ -803,15 +803,27 @@ routerAdd(
         const f = fontes[i]
         if (f.getString('status') !== 'ready') continue
         const tipo = f.getString('type')
+        // O campo payload chega como BYTES (array de códigos), não como objeto:
+        // f.get devolve um []uint8 e o JSON.stringify o serializa como lista de
+        // números. Sem decodificar, nome e texto ficavam vazios e o manifesto não
+        // montava — foi o que fez o bloco não aparecer no chat.
         let p = {}
         try {
-          p = f.get('payload') || {}
+          const cru = f.get('payload')
+          if (cru && typeof cru === 'object' && typeof cru.length === 'number') {
+            let txt = ''
+            for (let bi = 0; bi < cru.length; bi++) txt += String.fromCharCode(cru[bi])
+            p = JSON.parse(txt)
+          } else if (typeof cru === 'string') {
+            p = JSON.parse(cru)
+          } else if (cru && typeof cru === 'object') {
+            p = cru
+          }
         } catch (errP) {
           p = {}
         }
         const nome = String(p.name || p.title || '').trim()
         if (!nome) continue
-        // Uma linha do que a fonte cobre, para o agente saber quando ela serve.
         let resumo = ''
         if (tipo === 'text') {
           const txt = String(p.text || '')
