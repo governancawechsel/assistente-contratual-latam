@@ -207,8 +207,22 @@ export async function sendAgentMessage(
     nextSeq = existing.length > 0 ? Number(existing[0].seq) : 0
   }
 
-  await appendMessage(conversation.id, 'user', input.message, nextSeq + 1)
+  const msgUsuario = await appendMessage(conversation.id, 'user', input.message, nextSeq + 1)
   await touchConversation(conversation, conversation.title || deriveTitle(input.message))
+
+  // O anexo passa a pertencer à conversa e à mensagem do usuário. Fica aqui,
+  // e não na tela, porque a tela pode desmontar (navegação para /chat/:id) antes
+  // do vínculo rodar — foi assim que o cartão do anexo deixou de aparecer.
+  if (input.attachmentIds && input.attachmentIds.length > 0) {
+    await Promise.all(
+      input.attachmentIds.map((id) =>
+        pb
+          .collection('chat_attachments')
+          .update(id, { conversation_id: conversation!.id, message_id: msgUsuario.id })
+          .catch(() => {}),
+      ),
+    )
+  }
 
   // O id que vai pro agente é o DELE (agent_conversation_id), nunca o do espelho.
   const agentConversationId = conversation.agent_conversation_id || null
