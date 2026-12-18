@@ -2,7 +2,7 @@
 /**
  * Diagnóstico temporário: registra no log quantas contas existem e quais são,
  * para planejar a migração do login local para o login real do PocketBase.
- * Não altera nada.
+ * Não altera nada. Em migration o app vem no argumento, não como $app global.
  */
 migrate(
   (app) => {
@@ -12,9 +12,9 @@ migrate(
       for (let i = 0; i < regs.length; i++) {
         emails.push(regs[i].getString('email'))
       }
-      $app.logger().info('DIAG_USERS', 'total', String(regs.length), 'emails', emails.join(', '))
+      app.logger().info('DIAG_USERS total=' + regs.length + ' emails=' + emails.join(', '))
     } catch (err) {
-      $app.logger().error('DIAG_USERS falhou', 'erro', String(err))
+      app.logger().error('DIAG_USERS falhou: ' + String(err))
     }
   },
   (app) => {},

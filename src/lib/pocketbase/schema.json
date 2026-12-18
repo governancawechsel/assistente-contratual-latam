@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T12:25:57.076Z",
+  "generatedAt": "2026-12-18T18:24:29.526Z",
   "collections": [
     {
       "name": "users",
@@ -29,14 +29,19 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
         }
       ],
       "indexes": [
@@ -79,14 +84,19 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
         },
         {
           "name": "agent_conversation_id",
@@ -101,7 +111,9 @@
           "system": false
         }
       ],
-      "indexes": ["CREATE INDEX idx_chat_conv_user ON chat_conversations (user_id, updated DESC)"]
+      "indexes": [
+        "CREATE INDEX idx_chat_conv_user ON chat_conversations (user_id, updated DESC)"
+      ]
     },
     {
       "name": "chat_messages",
@@ -126,7 +138,10 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["user", "assistant"]
+          "selectValues": [
+            "user",
+            "assistant"
+          ]
         },
         {
           "name": "content",
@@ -145,17 +160,24 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
         }
       ],
-      "indexes": ["CREATE INDEX idx_chat_msg_conv_seq ON chat_messages (conversation_id, seq)"]
+      "indexes": [
+        "CREATE INDEX idx_chat_msg_conv_seq ON chat_messages (conversation_id, seq)"
+      ]
     },
     {
       "name": "imagens_geradas",
@@ -300,17 +322,24 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
         }
       ],
-      "indexes": ["CREATE INDEX idx_chat_temas_user ON chat_temas (user_id)"]
+      "indexes": [
+        "CREATE INDEX idx_chat_temas_user ON chat_temas (user_id)"
+      ]
     },
     {
       "name": "chat_attachments",
@@ -384,17 +413,24 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
         }
       ],
-      "indexes": ["CREATE INDEX idx_chat_att_user ON chat_attachments (user_id)"]
+      "indexes": [
+        "CREATE INDEX idx_chat_att_user ON chat_attachments (user_id)"
+      ]
     }
   ]
 }
