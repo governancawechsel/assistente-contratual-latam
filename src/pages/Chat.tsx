@@ -11,6 +11,14 @@ import {
   sendAgentMessage,
   type Conversation,
 } from '@/services/conversations'
+import {
+  descartarAnexo,
+  listAttachments,
+  marcarAnexosNaMensagem,
+  uploadAttachment,
+  vincularAnexos,
+  type Attachment,
+} from '@/services/attachments'
 import type { DisplayMessage } from '@/lib/skipAi'
 import { stripCitations } from '@/lib/citations'
 import { toast } from 'sonner'
@@ -23,6 +31,7 @@ export default function Chat() {
   const { pocketbaseIdentity } = useAuth()
   const navigate = useNavigate()
   const draft = searchParams.get('draft') ?? ''
+  const anexosDaUrl = searchParams.get('anexos') ?? ''
 
   const [messages, setMessages] = useState<DisplayMessage[]>([])
   const [conversation, setConversation] = useState<Conversation | null>(null)
@@ -32,6 +41,10 @@ export default function Chat() {
   const [input, setInput] = useState(draft)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editText, setEditText] = useState('')
+  // Anexos presos ao campo (ainda não enviados) e os que já foram usados na conversa.
+  const [anexosPendentes, setAnexosPendentes] = useState<Attachment[]>([])
+  const [anexosPorMensagem, setAnexosPorMensagem] = useState<Record<string, Attachment[]>>({})
+  const [erroAnexo, setErroAnexo] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
 
@@ -43,6 +56,9 @@ export default function Chat() {
     setConversation(null)
     setMessages([])
     setStreamText('')
+    setAnexosPendentes([])
+    setAnexosPorMensagem({})
+    setErroAnexo(null)
 
     if (isNew || !pocketbaseIdentity) {
       setLoading(false)
@@ -56,11 +72,13 @@ export default function Chat() {
         .collection('chat_conversations')
         .getOne<Conversation>(conversationId!)
         .catch(() => null),
+      listAttachments(conversationId!).catch(() => [] as Attachment[]),
     ])
-      .then(([msgs, conv]) => {
+      .then(([msgs, conv, anexos]) => {
         if (cancelled) return
         setMessages(msgs)
         setConversation(conv)
+        setAnexosPorMensagem(agruparAnexos(anexos))
         setLoading(false)
       })
       .catch(() => {
@@ -78,9 +96,82 @@ export default function Chat() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [messages.length, streamText])
 
+  // Anexos escolhidos na página inicial chegam por ?anexos=id,id (a conversa
+  // ainda não existia lá). Aqui eles voltam para o campo, prontos para enviar.
+  useEffect(() => {
+    if (!anexosDaUrl) return
+    const ids = anexosDaUrl.split(',').filter(Boolean)
+    if (ids.length === 0) return
+    let cancelled = false
+    Promise.all(
+      ids.map((id) =>
+        pb
+          .collection('chat_attachments')
+          .getOne(id)
+          .catch(() => null),
+      ),
+    ).then((regs) => {
+      if (cancelled) return
+      const encontrados: Attachment[] = regs
+        .filter((r) => !!r)
+        .map((r) => ({
+          id: r!.id,
+          nome: String(r!.nome || 'documento'),
+          mime: String(r!.mime || ''),
+          tamanho: Number(r!.tamanho || 0),
+          truncado: !!r!.truncado,
+        }))
+      if (encontrados.length > 0) setAnexosPendentes(encontrados)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [anexosDaUrl])
+
+  function agruparAnexos(anexos: Attachment[]): Record<string, Attachment[]> {
+    const mapa: Record<string, Attachment[]> = {}
+    for (const a of anexos) {
+      if (!a.message_id) continue
+      if (!mapa[a.message_id]) mapa[a.message_id] = []
+      mapa[a.message_id].push(a)
+    }
+    return mapa
+  }
+
+  /** Anexa um arquivo: sobe, é convertido no servidor e fica preso ao campo. */
+  const handleAnexar = useCallback(
+    async (file: File): Promise<Attachment | null> => {
+      setErroAnexo(null)
+      try {
+        const anexo = await uploadAttachment({
+          file,
+          conversationId: conversation?.id,
+        })
+        setAnexosPendentes((prev) => [...prev, anexo].slice(0, 3))
+        if (anexo.truncado) {
+          toast.warning(
+            `"${anexo.nome}" é grande: li só o começo do documento. Considere enviar em partes.`,
+          )
+        }
+        return anexo
+      } catch (err) {
+        setErroAnexo(err instanceof Error ? err.message : 'Não foi possível anexar este arquivo.')
+        return null
+      }
+    },
+    [conversation?.id],
+  )
+
+  const handleRemoverAnexo = useCallback((id: string) => {
+    setAnexosPendentes((prev) => prev.filter((a) => a.id !== id))
+    setErroAnexo(null)
+    descartarAnexo(id)
+  }, [])
+
   const handleSend = useCallback(async () => {
     const text = input.trim()
-    if (!text || streaming || !pocketbaseIdentity) return
+    const anexos = anexosPendentes
+    if ((!text && anexos.length === 0) || streaming || !pocketbaseIdentity) return
 
     const localId = `local-${Date.now()}`
     if (draft) setSearchParams({}, { replace: true })
@@ -89,6 +180,7 @@ export default function Chat() {
       { id: localId, role: 'user', content: text, created: new Date().toISOString() },
     ])
     setInput('')
+    setAnexosPendentes([])
     setStreaming(true)
     setStreamText('')
     abortRef.current = new AbortController()
@@ -100,6 +192,7 @@ export default function Chat() {
         pbUserId: pocketbaseIdentity.pbUserId,
         onChunk: (_delta, acc) => setStreamText(stripCitations(acc)),
         signal: abortRef.current.signal,
+        attachmentIds: anexos.map((a) => a.id),
       })
       setMessages((prev) => [
         ...prev.filter((m) => m.id !== localId),
@@ -114,12 +207,28 @@ export default function Chat() {
       setConversation(result.conversation)
       // Recarrega para trocar os ids temporários pelos ids reais persistidos.
       listMessages(result.conversation.id)
-        .then(setMessages)
+        .then((msgs) => {
+          setMessages(msgs)
+          // O anexo passa a pertencer à conversa e à mensagem do usuário.
+          if (anexos.length > 0) {
+            const ids = anexos.map((a) => a.id)
+            vincularAnexos(ids, result.conversation.id)
+            const msgUsuario = [...msgs].reverse().find((m) => m.role === 'user')
+            if (msgUsuario) {
+              marcarAnexosNaMensagem(ids, msgUsuario.id)
+              setAnexosPorMensagem((prev) => ({
+                ...prev,
+                [msgUsuario.id]: anexos,
+              }))
+            }
+          }
+        })
         .catch(() => {})
       if (isNew) navigate(`/chat/${result.conversation.id}`, { replace: true })
     } catch (err) {
       setMessages((prev) => prev.filter((m) => m.id !== localId))
       setInput(text) // devolve o texto para o usuário reenviar
+      setAnexosPendentes(anexos) // e os anexos, que continuam válidos
       const message =
         err instanceof Error ? err.message : 'Falha ao consultar o assistente. Tente novamente.'
       toast.error(message)
@@ -128,7 +237,17 @@ export default function Chat() {
       setStreamText('')
       abortRef.current = null
     }
-  }, [input, streaming, pocketbaseIdentity, conversation, navigate, isNew, setSearchParams])
+  }, [
+    input,
+    anexosPendentes,
+    streaming,
+    pocketbaseIdentity,
+    conversation,
+    navigate,
+    isNew,
+    setSearchParams,
+    draft,
+  ])
 
   const handleStop = useCallback(() => {
     abortRef.current?.abort()
@@ -220,10 +339,12 @@ export default function Chat() {
             const isEditing = editingId === message.id
             const isUser = message.role === 'user'
             const editable = isUser && index === lastUserIndex && canEdit
+            const anexosDaMensagem = anexosPorMensagem[message.id] || []
             return (
               <ChatMessage
                 key={message.id}
                 role={message.role}
+                anexos={anexosDaMensagem}
                 content={
                   isEditing ? (
                     <ChatMessageEditor
@@ -276,6 +397,10 @@ export default function Chat() {
             onSend={handleSend}
             streaming={streaming}
             onStop={handleStop}
+            anexos={anexosPendentes}
+            onAnexar={handleAnexar}
+            onRemoverAnexo={handleRemoverAnexo}
+            erroAnexo={erroAnexo}
           />
           <p className="text-center text-[11px] text-white/30 mt-3 font-medium tracking-wide">
             Respostas baseadas no contrato e anexos, com apoio de fontes públicas para temas gerais.

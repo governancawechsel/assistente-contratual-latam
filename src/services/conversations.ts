@@ -112,6 +112,7 @@ async function runAgentTurn(
   agentConversationId: string | null,
   signal: AbortSignal | undefined,
   onChunk: (deltaText: string, accumulatedText: string) => void,
+  attachmentIds?: string[],
 ): Promise<{ content: string; resolvedAgentId: string }> {
   let assistantContent = ''
   const res = await fetch(`${import.meta.env.VITE_POCKETBASE_URL}/backend/v1/agent/chat`, {
@@ -120,7 +121,12 @@ async function runAgentTurn(
       'Content-Type': 'application/json',
       Authorization: pb.authStore.token,
     },
-    body: JSON.stringify({ message, conversation_id: agentConversationId }),
+    body: JSON.stringify({
+      message,
+      conversation_id: agentConversationId,
+      // Ids de chat_attachments: o hook troca cada um pelo texto já convertido.
+      attachment_ids: attachmentIds && attachmentIds.length > 0 ? attachmentIds : undefined,
+    }),
     signal,
   })
 
@@ -148,6 +154,8 @@ export interface SendAgentMessageInput {
   pbUserId: string
   onChunk: (deltaText: string, accumulatedText: string) => void
   signal?: AbortSignal
+  /** Ids de chat_attachments já convertidos no upload, enviados nesta mensagem. */
+  attachmentIds?: string[]
 }
 
 export interface SendAgentMessageResult {
@@ -171,7 +179,11 @@ export async function sendAgentMessage(
   let nextSeq = 0
 
   if (!conversation) {
-    conversation = await createConversation(input.pbUserId, input.message)
+    // Mensagem só com anexo (sem texto) precisa de um título legível.
+    const titulo =
+      input.message ||
+      (input.attachmentIds && input.attachmentIds.length > 0 ? 'Documento anexado' : '')
+    conversation = await createConversation(input.pbUserId, titulo)
     nextSeq = 0
   } else {
     const existing = await pb.collection('chat_messages').getFullList({
@@ -193,6 +205,7 @@ export async function sendAgentMessage(
     agentConversationId,
     input.signal,
     input.onChunk,
+    input.attachmentIds,
   )
 
   if (resolvedAgentId && resolvedAgentId !== conversation.agent_conversation_id) {

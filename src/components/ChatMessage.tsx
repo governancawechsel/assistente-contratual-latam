@@ -3,7 +3,9 @@ import { WechselMark } from '@/components/WechselLogo'
 import { MarkdownContent } from '@/components/MarkdownContent'
 import { useAuth } from '@/hooks/use-auth'
 import { getUserInitials } from '@/lib/auth-service'
+import { formatarTamanho, type Attachment } from '@/services/attachments'
 import { cn } from '@/lib/utils'
+import { FileText } from 'lucide-react'
 
 interface ChatMessageProps {
   role: 'user' | 'assistant'
@@ -13,11 +15,21 @@ interface ChatMessageProps {
   className?: string
   /** Ações da mensagem (copiar/editar), exibidas abaixo da bolha. */
   actions?: React.ReactNode
+  /** Documentos enviados nesta mensagem (só faz sentido na mensagem do usuário). */
+  anexos?: Attachment[]
 }
 
-export function ChatMessage({ role, content, streaming, className, actions }: ChatMessageProps) {
+export function ChatMessage({
+  role,
+  content,
+  streaming,
+  className,
+  actions,
+  anexos,
+}: ChatMessageProps) {
   const { user } = useAuth()
   const isUser = role === 'user'
+  const lista = anexos ?? []
 
   return (
     <div
@@ -41,6 +53,27 @@ export function ChatMessage({ role, content, streaming, className, actions }: Ch
           isUser ? 'max-w-[85%] items-end md:max-w-[75%]' : 'max-w-[calc(100%-3rem)] items-start',
         )}
       >
+        {lista.length > 0 && (
+          <div className="flex flex-col gap-1.5 items-end">
+            {lista.map((anexo) => (
+              <div
+                key={anexo.id}
+                className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 max-w-[280px]"
+                title={anexo.nome}
+              >
+                <FileText className="w-4 h-4 text-[#7FE7EE] shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-xs text-white/85 truncate">{anexo.nome}</p>
+                  <p className="text-[10px] text-white/40">
+                    {formatarTamanho(anexo.tamanho)}
+                    {anexo.truncado ? ' · texto parcial' : ''}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
         <div
           className={cn(
             'rounded-2xl text-[15px] leading-relaxed',
@@ -50,7 +83,11 @@ export function ChatMessage({ role, content, streaming, className, actions }: Ch
           )}
         >
           {typeof content === 'string' ? (
-            <MarkdownContent content={content} compact={isUser} streaming={streaming} />
+            content.trim() ? (
+              <MarkdownContent content={content} compact={isUser} streaming={streaming} />
+            ) : (
+              <span className="text-white/45 italic text-sm">Documento enviado</span>
+            )
           ) : (
             content
           )}

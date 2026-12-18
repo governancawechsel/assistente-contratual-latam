@@ -1,5 +1,5 @@
 import { FileText, ListChecks, CalendarClock, ShieldCheck, Users, Wrench } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
@@ -7,7 +7,9 @@ import { ChatInput } from '@/components/ChatInput'
 import { WechselLogo } from '@/components/WechselLogo'
 import { useAuth } from '@/hooks/use-auth'
 import { listConversations, type Conversation } from '@/services/conversations'
+import { descartarAnexo, uploadAttachment, type Attachment } from '@/services/attachments'
 import { useRealtime } from '@/hooks/use-realtime'
+import { toast } from 'sonner'
 
 function greeting(): string {
   const h = new Date().getHours()
@@ -31,6 +33,8 @@ export default function Index() {
   const firstName = user?.name.trim().split(/\s+/)[0] ?? ''
   const [draft, setDraft] = useState('')
   const [conversations, setConversations] = useState<Conversation[]>([])
+  const [anexos, setAnexos] = useState<Attachment[]>([])
+  const [erroAnexo, setErroAnexo] = useState<string | null>(null)
 
   useRealtime<Conversation>(
     'chat_conversations',
@@ -50,11 +54,41 @@ export default function Index() {
       .catch(() => {})
   }, [pocketbaseIdentity?.pbUserId])
 
-  /** Envia a primeira mensagem da nova conversa (a conversa é criada no envio). */
+  const handleAnexar = useCallback(async (file: File): Promise<Attachment | null> => {
+    setErroAnexo(null)
+    try {
+      const anexo = await uploadAttachment({ file })
+      setAnexos((prev) => [...prev, anexo].slice(0, 3))
+      if (anexo.truncado) {
+        toast.warning(
+          `"${anexo.nome}" é grande: li só o começo do documento. Considere enviar em partes.`,
+        )
+      }
+      return anexo
+    } catch (err) {
+      setErroAnexo(err instanceof Error ? err.message : 'Não foi possível anexar este arquivo.')
+      return null
+    }
+  }, [])
+
+  const handleRemoverAnexo = useCallback((id: string) => {
+    setAnexos((prev) => prev.filter((a) => a.id !== id))
+    setErroAnexo(null)
+    descartarAnexo(id)
+  }, [])
+
+  /**
+   * Envia a primeira mensagem da nova conversa. A conversa é criada no envio,
+   * então os anexos vão por query string (?anexos=id,id) e a página de chat os
+   * recolhe — assim o arquivo já convertido não se perde na troca de rota.
+   */
   function handleDraftSend() {
     const text = draft.trim()
-    if (!text) return
-    navigate(`/chat/nova?draft=${encodeURIComponent(text)}`)
+    if (!text && anexos.length === 0) return
+    const params = new URLSearchParams()
+    if (text) params.set('draft', text)
+    if (anexos.length > 0) params.set('anexos', anexos.map((a) => a.id).join(','))
+    navigate(`/chat/nova?${params.toString()}`)
   }
 
   return (
@@ -77,7 +111,16 @@ export default function Index() {
 
         {/* Entrada */}
         <div className="w-full max-w-3xl mx-auto mb-8">
-          <ChatInput focused value={draft} onValueChange={setDraft} onSend={handleDraftSend} />
+          <ChatInput
+            focused
+            value={draft}
+            onValueChange={setDraft}
+            onSend={handleDraftSend}
+            anexos={anexos}
+            onAnexar={handleAnexar}
+            onRemoverAnexo={handleRemoverAnexo}
+            erroAnexo={erroAnexo}
+          />
         </div>
 
         {/* Sugestões */}
