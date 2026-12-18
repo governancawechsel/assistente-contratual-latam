@@ -82,10 +82,22 @@ export async function createConversation(
   })
 }
 
-/** Mantém a conversa no topo do histórico e, se for nova, aplica o título. */
-export async function touchConversation(conversation: Conversation, title?: string) {
+/**
+ * Mantém a conversa no topo do histórico e, se for nova, aplica o título.
+ * `agentConversationId` precisa entrar no MESMO update: sem gravar o id do
+ * runtime do agente, o turno seguinte abre uma thread nova e o backend recusa
+ * com "conversation not found" — a resposta não chega e o anexo fica órfão.
+ */
+export async function touchConversation(
+  conversation: Conversation,
+  title?: string,
+  agentConversationId?: string,
+) {
   const patch: Record<string, unknown> = { last_message_at: new Date().toISOString() }
   if (title) patch.title = title
+  if (agentConversationId && agentConversationId !== conversation.agent_conversation_id) {
+    patch.agent_conversation_id = agentConversationId
+  }
   const updated = await pb
     .collection('chat_conversations')
     .update<Conversation>(conversation.id, patch)
@@ -209,7 +221,7 @@ export async function sendAgentMessage(
   )
 
   if (resolvedAgentId && resolvedAgentId !== conversation.agent_conversation_id) {
-    const updated = await touchConversation(conversation)
+    const updated = await touchConversation(conversation, undefined, resolvedAgentId)
     conversation = { ...updated, agent_conversation_id: resolvedAgentId }
   }
 
@@ -274,7 +286,7 @@ export async function editLastUserMessage(
   await Promise.all(stale.map((row) => pb.collection('chat_messages').delete(row.id)))
   await appendMessage(conversation.id, 'assistant', assistantContent, userSeq + 1)
 
-  let updated = await touchConversation(conversation)
+  let updated = await touchConversation(conversation, undefined, resolvedAgentId || undefined)
   if (resolvedAgentId && resolvedAgentId !== conversation.agent_conversation_id) {
     updated = { ...updated, agent_conversation_id: resolvedAgentId }
   }
