@@ -63,18 +63,32 @@ export default function Chat() {
   const ancorarPerguntaRef = useRef(false)
   const conversaAncoradaRef = useRef<string | null>(null)
   const alinhamentoPendenteRef = useRef(false)
+
   /**
    * Altura do espaço extra no fim da conversa.
    *
    * Sem ele, a última pergunta não alcança o topo quando a resposta é curta:
-   * não existe conteúdo suficiente abaixo para rolar. O espaço é exatamente a
-   * altura da área visível, o que sempre basta para alinhar a pergunta ao topo
-   * — e só existe enquanto a âncora está ativa, para não deixar um vazio no fim
-   * das conversas abertas pelo histórico.
+   * não existe conteúdo suficiente abaixo para rolar. O espaço é a altura da
+   * área visível, o que sempre basta — e só existe enquanto a âncora está
+   * ativa, para não deixar um vazio no fim das conversas abertas pelo histórico.
    */
   const [espacoFinal, setEspacoFinal] = useState(0)
 
   const isNew = !conversationId || conversationId === 'nova'
+
+  /** Alinha o topo da última pergunta ao topo da área de rolagem. */
+  const alinharPergunta = useCallback(() => {
+    const container = scrollRef.current
+    if (!container) return
+    const perguntas = container.querySelectorAll<HTMLElement>('[data-role="user"]')
+    const ultima = perguntas[perguntas.length - 1]
+    if (!ultima) return
+    const topoContainer = container.getBoundingClientRect().top
+    const topoPergunta = ultima.getBoundingClientRect().top
+    const destino = topoPergunta - topoContainer + container.scrollTop - 8
+    // Sem animação: o conteúdo muda durante o stream e a animação derivava.
+    container.scrollTop = Math.max(0, destino)
+  }, [])
 
   // Carrega a conversa aberta (mensagens persistidas no PocketBase).
   useEffect(() => {
@@ -129,9 +143,9 @@ export default function Chat() {
   /**
    * Posiciona a rolagem depois de cada render.
    *
-   * - Ancorado na pergunta: alinha a última pergunta ao topo UMA vez por envio
-   *   (ou por carga da conversa). Não reage ao texto do stream, senão a tela
-   *   ficaria puxando o conteúdo a cada pedaço da resposta.
+   * - Ancorado na pergunta: alinha a última pergunta ao topo quando há um
+   *   alinhamento pedido (envio, fim da resposta, carga da conversa). Não
+   *   reage ao texto do stream, senão a tela puxaria o conteúdo a cada pedaço.
    * - Sem âncora: vai para o fim, como ao retomar um histórico.
    */
   useLayoutEffect(() => {
@@ -151,17 +165,9 @@ export default function Chat() {
     }
 
     if (!alinhamentoPendenteRef.current) return
-
-    const perguntas = container.querySelectorAll<HTMLElement>('[data-role="user"]')
-    const ultima = perguntas[perguntas.length - 1]
-    if (!ultima) return
-
-    const topoContainer = container.getBoundingClientRect().top
-    const topoPergunta = ultima.getBoundingClientRect().top
-    const deslocamento = topoPergunta - topoContainer + container.scrollTop
-    container.scrollTo({ top: Math.max(0, deslocamento - 8), behavior: 'smooth' })
+    alinharPergunta()
     alinhamentoPendenteRef.current = false
-  }, [messages, streamText, streaming, loading, espacoFinal])
+  }, [messages, streamText, streaming, loading, espacoFinal, alinharPergunta])
 
   // Anexos escolhidos na página inicial chegam por ?anexos=id,id (a conversa
   // ainda não existia lá). Aqui eles voltam para o campo, prontos para enviar.
@@ -283,6 +289,8 @@ export default function Chat() {
       listMessages(result.conversation.id)
         .then((msgs) => {
           setMessages(msgs)
+          // A resposta final mudou a altura: realinha a pergunta no topo.
+          if (ancorarPerguntaRef.current) alinhamentoPendenteRef.current = true
           // O anexo passa a pertencer à conversa e à mensagem do usuário.
           if (anexos.length > 0) {
             const ids = anexos.map((a) => a.id)
@@ -310,6 +318,8 @@ export default function Chat() {
       setStreaming(false)
       setStreamText('')
       abortRef.current = null
+      // O fim do stream troca o texto provisório pela resposta final.
+      if (ancorarPerguntaRef.current) alinhamentoPendenteRef.current = true
     }
   }, [
     input,
@@ -367,7 +377,10 @@ export default function Chat() {
         },
       ])
       listMessages(result.conversation.id)
-        .then(setMessages)
+        .then((msgs) => {
+          setMessages(msgs)
+          if (ancorarPerguntaRef.current) alinhamentoPendenteRef.current = true
+        })
         .catch(() => {})
     } catch (err) {
       setMessages(snapshot) // nada foi alterado no banco se o agente falhou
@@ -378,6 +391,7 @@ export default function Chat() {
       setStreaming(false)
       setStreamText('')
       abortRef.current = null
+      if (ancorarPerguntaRef.current) alinhamentoPendenteRef.current = true
     }
   }
 
