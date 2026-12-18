@@ -63,6 +63,16 @@ export default function Chat() {
   const ancorarPerguntaRef = useRef(false)
   const conversaAncoradaRef = useRef<string | null>(null)
   const alinhamentoPendenteRef = useRef(false)
+  /**
+   * Altura do espaço extra no fim da conversa.
+   *
+   * Sem ele, a última pergunta não alcança o topo quando a resposta é curta:
+   * não existe conteúdo suficiente abaixo para rolar. O espaço é exatamente a
+   * altura da área visível, o que sempre basta para alinhar a pergunta ao topo
+   * — e só existe enquanto a âncora está ativa, para não deixar um vazio no fim
+   * das conversas abertas pelo histórico.
+   */
+  const [espacoFinal, setEspacoFinal] = useState(0)
 
   const isNew = !conversationId || conversationId === 'nova'
 
@@ -79,6 +89,7 @@ export default function Chat() {
     // Abrir outra conversa volta ao comportamento normal (mostrar o fim).
     if (!isNew && conversaAncoradaRef.current !== conversationId) {
       ancorarPerguntaRef.current = false
+      setEspacoFinal(0)
     }
 
     if (isNew || !pocketbaseIdentity) {
@@ -132,6 +143,13 @@ export default function Chat() {
       return
     }
 
+    // Garante espaço suficiente abaixo da pergunta para ela alcançar o topo.
+    const alturaNecessaria = container.clientHeight
+    if (espacoFinal < alturaNecessaria) {
+      setEspacoFinal(alturaNecessaria)
+      return // o próximo render já terá o espaço e fará o alinhamento
+    }
+
     if (!alinhamentoPendenteRef.current) return
 
     const perguntas = container.querySelectorAll<HTMLElement>('[data-role="user"]')
@@ -143,7 +161,7 @@ export default function Chat() {
     const deslocamento = topoPergunta - topoContainer + container.scrollTop
     container.scrollTo({ top: Math.max(0, deslocamento - 8), behavior: 'smooth' })
     alinhamentoPendenteRef.current = false
-  }, [messages, streamText, streaming, loading])
+  }, [messages, streamText, streaming, loading, espacoFinal])
 
   // Anexos escolhidos na página inicial chegam por ?anexos=id,id (a conversa
   // ainda não existia lá). Aqui eles voltam para o campo, prontos para enviar.
@@ -445,6 +463,9 @@ export default function Chat() {
               className={streamText ? '' : 'opacity-50'}
             />
           )}
+
+          {/* Espaço que permite à última pergunta alcançar o topo da área. */}
+          {espacoFinal > 0 && <div aria-hidden="true" style={{ height: espacoFinal }} />}
         </div>
       </div>
 
