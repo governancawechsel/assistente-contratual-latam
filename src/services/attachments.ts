@@ -37,17 +37,10 @@ const EXTENSOES_OK = [
   'doc',
   'xls',
   'ppt',
-  'txt',
-  'md',
-  'csv',
   'odt',
   'ods',
   'odp',
   'rtf',
-  'html',
-  'htm',
-  'json',
-  'xml',
 ]
 
 export function extensaoDe(nome: string): string {
@@ -62,7 +55,7 @@ export function validarArquivo(file: File): string | null {
   }
   const ext = extensaoDe(file.name)
   if (!ext || EXTENSOES_OK.indexOf(ext) < 0) {
-    return `"${file.name}": formato não suportado. Envie PDF, DOCX, XLSX, PPTX, TXT ou CSV.`
+    return `"${file.name}": formato não suportado. Envie PDF, DOCX, XLSX ou PPTX.`
   }
   return null
 }

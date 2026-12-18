@@ -67,7 +67,7 @@ routerAdd(
       }
       $app.logger().error('anexo: falha ao converter', 'erro', String(err))
       return e.badRequestError(
-        'Não foi possível ler este arquivo. Formatos aceitos: PDF, DOCX, XLSX, PPTX e texto.',
+        'Não consegui ler este arquivo. Envie PDF, DOCX, XLSX ou PPTX — e, se for PDF digitalizado (imagem), uma versão com texto selecionável.',
       )
     }
 

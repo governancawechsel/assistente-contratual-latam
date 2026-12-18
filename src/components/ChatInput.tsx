@@ -157,7 +157,7 @@ export function ChatInput({
             ref={inputFileRef}
             type="file"
             multiple
-            accept=".pdf,.docx,.xlsx,.pptx,.doc,.xls,.ppt,.txt,.md,.csv,.odt,.ods,.odp,.rtf,.html,.htm,.json,.xml"
+            accept=".pdf,.docx,.xlsx,.pptx"
             className="hidden"
             onChange={(e) => handleArquivos(e.target.files)}
           />
@@ -165,7 +165,7 @@ export function ChatInput({
             variant="ghost"
             size="icon"
             aria-label="Anexar arquivo"
-            title={podeAnexar ? 'Anexar documento (PDF, DOCX, XLSX, PPTX, TXT)' : undefined}
+            title={podeAnexar ? 'Anexar documento (PDF, DOCX, XLSX ou PPTX)' : undefined}
             disabled={!podeAnexar || enviandoAnexo}
             onClick={() => inputFileRef.current?.click()}
             className="w-8 h-8 rounded-full text-white/45 hover:text-white hover:bg-white/10 disabled:opacity-40"
