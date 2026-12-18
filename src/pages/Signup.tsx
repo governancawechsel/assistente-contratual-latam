@@ -59,7 +59,8 @@ export default function Signup() {
       setServerError(error.message)
       toast.error(error.message)
     } else {
-      navigate('/login')
+      toast.success('Conta criada. Enviamos um e-mail de confirmação.')
+      navigate('/')
     }
   }
 

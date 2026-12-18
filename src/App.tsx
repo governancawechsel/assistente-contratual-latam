@@ -11,6 +11,7 @@ import Layout from './components/Layout'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
 import ForgotPassword from './pages/ForgotPassword'
+import ResetPassword from './pages/ResetPassword'
 
 const App = () => (
   <BrowserRouter>
@@ -24,6 +25,8 @@ const App = () => (
             <Route path="/login" element={<Login />} />
             <Route path="/cadastro" element={<Signup />} />
             <Route path="/recuperar-senha" element={<ForgotPassword />} />
+            {/* Destino do link do e-mail de redefinição ({RESET_URL}). */}
+            <Route path="/reset-password" element={<ResetPassword />} />
           </Route>
 
           {/* Rotas protegidas do agente */}

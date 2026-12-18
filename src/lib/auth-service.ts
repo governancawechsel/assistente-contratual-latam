@@ -1,43 +1,25 @@
+import pb from '@/lib/pocketbase/client'
+import type { RecordModel } from 'pocketbase'
+
 /**
- * Camada de serviço de autenticação — isolada para facilitar a troca
- * por uma API/banco real no futuro. Basta reimplementar as funções
- * deste módulo mantendo as mesmas assinaturas.
+ * Autenticação contra o banco (PocketBase), não mais contra o localStorage.
  *
- * Persistência atual: localStorage (não há backend neste projeto).
- * - Usuários em `wechsel-ai:users` (JSON array), senha como hash SHA-256.
- * - Sessão atual em `wechsel-ai:session`.
- * - Foto de perfil como data URL (imagem redimensionada) no próprio registro.
+ * POR QUE MUDOU: antes o login era local — o usuário e a senha (hash) viviam no
+ * localStorage do navegador. Resultado: quem entrava em outro dispositivo não
+ * tinha conta, e o histórico de conversas "sumia". Pior, a ponte de identidade
+ * criava um registro no PocketBase e devolvia um token para QUALQUER e-mail,
+ * sem conferir senha.
+ *
+ * AGORA: a conta é um registro da coleção `users` do PocketBase. As credenciais
+ * são conferidas no servidor, o token fica no authStore (que persiste entre
+ * recarregamentos) e o mesmo e-mail + senha funciona em qualquer dispositivo.
+ * O id do usuário é o dono das conversas, então o histórico acompanha a conta.
  */
-
-const USERS_KEY = 'wechsel-ai:users'
-const SESSION_KEY = 'wechsel-ai:session'
-
-/**
- * Sessão completa: o usuário local (autenticação do app, em localStorage) +
- * o token de um usuário espelho no PocketBase, usado para persistir conversas
- * e mensagens e para chamar o agente de IA em /backend/v1/agent/*.
- */
-export interface LocalSession {
-  user: PublicUser
-  /** Token de auth do espelho do usuário no PocketBase (pode faltar em sessões antigas). */
-  pbToken: string | null
-  /** id do usuário no PocketBase — dono das conversas/mensagens persistidas. */
-  pbUserId: string | null
-}
-
-export interface StoredUser {
-  id: string
-  name: string
-  email: string
-  passwordHash: string
-  photo: string | null
-  createdAt: string
-}
-
 export interface PublicUser {
   id: string
   name: string
   email: string
+  /** URL do avatar no servidor (null quando não há foto). */
   photo: string | null
   createdAt: string
 }
@@ -49,39 +31,95 @@ export interface AuthError {
     | 'email-not-found'
     | 'wrong-password'
     | 'weak-password'
+    | 'network'
   message: string
 }
 
 type Result<T> = { data: T; error?: never } | { data?: never; error: AuthError }
 
-function readUsers(): StoredUser[] {
-  try {
-    const raw = localStorage.getItem(USERS_KEY)
-    return raw ? (JSON.parse(raw) as StoredUser[]) : []
-  } catch {
-    return []
+/** Converte o registro do PocketBase no usuário que a interface usa. */
+export function toPublicUser(record: RecordModel | null | undefined): PublicUser | null {
+  if (!record) return null
+  const avatar = record.avatar ? String(record.avatar) : ''
+  return {
+    id: record.id,
+    name: String(record.name || ''),
+    email: String(record.email || ''),
+    photo: avatar ? pb.files.getURL(record, avatar) : null,
+    createdAt: String(record.created || ''),
   }
 }
 
-function writeUsers(users: StoredUser[]) {
-  localStorage.setItem(USERS_KEY, JSON.stringify(users))
+/** Usuário da sessão atual, lido do authStore (persistido pelo SDK). */
+export function currentUser(): PublicUser | null {
+  if (!pb.authStore.isValid) return null
+  return toPublicUser(pb.authStore.record)
 }
 
-function toPublic({ id, name, email, photo, createdAt }: StoredUser): PublicUser {
-  return { id, name, email, photo: photo ?? null, createdAt }
-}
-
-/** Hash simples (SHA-256 via Web Crypto). Trocar por bcrypt/argon2 no backend real. */
-export async function hashPassword(password: string): Promise<string> {
-  const bytes = new TextEncoder().encode(password)
-  const digest = await crypto.subtle.digest('SHA-256', bytes)
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, '0'))
+export function getUserInitials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
     .join('')
 }
 
-function delay(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
+/** Traduz o erro do PocketBase numa mensagem que a pessoa entende. */
+function mapError(err: unknown): AuthError {
+  const any = err as {
+    status?: number
+    response?: { message?: string; data?: Record<string, { message?: string }> }
+  }
+  const status = any?.status || 0
+  const data = any?.response?.data || {}
+
+  if (data.email?.message) {
+    return {
+      code: 'email-taken',
+      message: 'Este e-mail já possui uma conta. Use "Esqueci minha senha" ou entre.',
+    }
+  }
+  if (data.password?.message) {
+    return {
+      code: 'weak-password',
+      message: 'Senha inválida: use ao menos 8 caracteres, com letras e números.',
+    }
+  }
+  if (status === 400) {
+    return { code: 'invalid-credentials', message: 'E-mail ou senha incorretos.' }
+  }
+  if (status === 403) {
+    return { code: 'invalid-credentials', message: 'Acesso não autorizado para esta conta.' }
+  }
+  if (status === 0) {
+    return {
+      code: 'network',
+      message: 'Não foi possível falar com o servidor. Verifique a conexão.',
+    }
+  }
+  return {
+    code: 'invalid-credentials',
+    message: any?.response?.message || 'Não foi possível concluir a operação. Tente novamente.',
+  }
+}
+
+export async function signIn(input: {
+  email: string
+  password: string
+}): Promise<Result<PublicUser>> {
+  try {
+    const auth = await pb
+      .collection('users')
+      .authWithPassword(input.email.trim().toLowerCase(), input.password)
+    const user = toPublicUser(auth.record)
+    if (!user) {
+      return { error: { code: 'invalid-credentials', message: 'E-mail ou senha incorretos.' } }
+    }
+    return { data: user }
+  } catch (err) {
+    return { error: mapError(err) }
+  }
 }
 
 export async function signUp(input: {
@@ -89,99 +127,93 @@ export async function signUp(input: {
   email: string
   password: string
 }): Promise<Result<PublicUser>> {
-  await delay(400) // simula latência de rede
   const email = input.email.trim().toLowerCase()
-  const users = readUsers()
-  if (users.some((u) => u.email === email)) {
-    return {
-      error: { code: 'email-taken', message: 'Este e-mail já possui uma conta. Faça login.' },
-    }
+  try {
+    await pb.collection('users').create({
+      email,
+      password: input.password,
+      passwordConfirm: input.password,
+      name: input.name.trim(),
+      emailVisibility: true,
+    })
+  } catch (err) {
+    return { error: mapError(err) }
   }
-  const user: StoredUser = {
-    id: crypto.randomUUID(),
-    name: input.name.trim(),
-    email,
-    passwordHash: await hashPassword(input.password),
-    photo: null,
-    createdAt: new Date().toISOString(),
+
+  // Entra direto: a conta já existe no banco e a senha acabou de ser definida.
+  const login = await signIn({ email, password: input.password })
+  if (login.error) return login
+
+  // E-mail de confirmação é cortesia: se o envio falhar, o cadastro continua válido.
+  try {
+    await pb.collection('users').requestVerification(email)
+  } catch {
+    // sem prejuízo para o acesso
   }
-  writeUsers([...users, user])
-  return { data: toPublic(user) }
+  return login
 }
 
-export async function signIn(input: {
-  email: string
-  password: string
-}): Promise<Result<PublicUser>> {
-  await delay(400) // simula latência de rede
-  const email = input.email.trim().toLowerCase()
-  const user = readUsers().find((u) => u.email === email)
-  if (!user) {
-    return { error: { code: 'invalid-credentials', message: 'E-mail ou senha incorretos.' } }
-  }
-  const hash = await hashPassword(input.password)
-  if (hash !== user.passwordHash) {
-    return { error: { code: 'invalid-credentials', message: 'E-mail ou senha incorretos.' } }
-  }
-  return { data: toPublic(user) }
+export function signOut() {
+  pb.authStore.clear()
 }
 
 export async function requestPasswordReset(input: {
   email: string
 }): Promise<Result<{ sent: true }>> {
-  await delay(400)
-  const email = input.email.trim().toLowerCase()
-  const exists = readUsers().some((u) => u.email === email)
-  if (!exists) {
-    return {
-      error: { code: 'email-not-found', message: 'Não encontramos uma conta com este e-mail.' },
-    }
+  try {
+    await pb.collection('users').requestPasswordReset(input.email.trim().toLowerCase())
+    // A resposta é sempre a mesma, exista ou não a conta (não revela cadastro).
+    return { data: { sent: true } }
+  } catch (err) {
+    const e = mapError(err)
+    // Limite de envio não deve virar "e-mail não encontrado".
+    return { error: e }
   }
-  // Sem backend, não há envio real de e-mail: apenas confirma visualmente.
-  return { data: { sent: true } }
 }
 
-/**
- * Atualiza o nome do usuário. Retorna o usuário atualizado (o chamador
- * deve propagá-lo para a sessão/contexto).
- */
+export async function confirmPasswordReset(input: {
+  token: string
+  password: string
+}): Promise<Result<{ ok: true }>> {
+  try {
+    await pb.collection('users').confirmPasswordReset(input.token, input.password, input.password)
+    return { data: { ok: true } }
+  } catch (err) {
+    const any = err as { status?: number; response?: { message?: string } }
+    if (any?.status === 400) {
+      return {
+        error: {
+          code: 'weak-password',
+          message:
+            'Link inválido ou expirado, ou senha fora do padrão (mínimo 8 caracteres, com letras e números).',
+        },
+      }
+    }
+    return { error: mapError(err) }
+  }
+}
+
 export async function updateName(input: {
   userId: string
   name: string
 }): Promise<Result<PublicUser>> {
-  await delay(300)
   const name = input.name.trim()
   if (name.length < 2) {
     return { error: { code: 'weak-password', message: 'Informe seu nome completo.' } }
   }
-  const users = readUsers()
-  const user = users.find((u) => u.id === input.userId)
-  if (!user) {
-    return { error: { code: 'email-not-found', message: 'Conta não encontrada.' } }
+  try {
+    const rec = await pb.collection('users').update(input.userId, { name })
+    return { data: toPublicUser(rec)! }
+  } catch (err) {
+    return { error: mapError(err) }
   }
-  user.name = name
-  writeUsers(users)
-  return { data: toPublic(user) }
 }
 
-/**
- * Troca a senha: valida a senha atual antes de aplicar a nova.
- */
 export async function updatePassword(input: {
   userId: string
   currentPassword: string
   newPassword: string
 }): Promise<Result<{ ok: true }>> {
-  await delay(400)
-  const users = readUsers()
-  const user = users.find((u) => u.id === input.userId)
-  if (!user) {
-    return { error: { code: 'email-not-found', message: 'Conta não encontrada.' } }
-  }
-  const currentHash = await hashPassword(input.currentPassword)
-  if (currentHash !== user.passwordHash) {
-    return { error: { code: 'wrong-password', message: 'A senha atual está incorreta.' } }
-  }
   if (
     input.newPassword.length < 8 ||
     !/[A-Za-z]/.test(input.newPassword) ||
@@ -194,66 +226,56 @@ export async function updatePassword(input: {
       },
     }
   }
-  user.passwordHash = await hashPassword(input.newPassword)
-  writeUsers(users)
-  return { data: { ok: true } }
+  try {
+    await pb.collection('users').update(input.userId, {
+      oldPassword: input.currentPassword,
+      password: input.newPassword,
+      passwordConfirm: input.newPassword,
+    })
+    return { data: { ok: true } }
+  } catch (err) {
+    const any = err as {
+      status?: number
+      response?: { data?: Record<string, { message?: string }> }
+    }
+    if (any?.response?.data?.oldPassword) {
+      return { error: { code: 'wrong-password', message: 'A senha atual está incorreta.' } }
+    }
+    return { error: mapError(err) }
+  }
 }
 
-/**
- * Salva ou remove a foto de perfil (data URL) do usuário.
- */
+/** Converte o data URL que a tela gera em arquivo para enviar ao servidor. */
+function dataUrlToBlob(dataUrl: string): Blob | null {
+  const match = /^data:([^;]+);base64,(.*)$/.exec(dataUrl)
+  if (!match) return null
+  const mime = match[1]
+  const bin = atob(match[2])
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return new Blob([bytes], { type: mime })
+}
+
 export async function updatePhoto(input: {
   userId: string
   photo: string | null
 }): Promise<Result<PublicUser>> {
-  await delay(200)
-  const users = readUsers()
-  const user = users.find((u) => u.id === input.userId)
-  if (!user) {
-    return { error: { code: 'email-not-found', message: 'Conta não encontrada.' } }
-  }
-  user.photo = input.photo
-  writeUsers(users)
-  return { data: toPublic(user) }
-}
-
-export function saveSession(user: PublicUser, pb: { pbToken: string; pbUserId: string } | null) {
-  const session: LocalSession = {
-    user,
-    pbToken: pb?.pbToken ?? null,
-    pbUserId: pb?.pbUserId ?? null,
-  }
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session))
-}
-
-export function getSession(): LocalSession | null {
   try {
-    const raw = localStorage.getItem(SESSION_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as LocalSession | PublicUser
-    // Sessões antigas guardavam só o PublicUser — normaliza para LocalSession.
-    if (typeof (parsed as PublicUser).email === 'string' && !('pbToken' in parsed)) {
-      return { user: parsed as PublicUser, pbToken: null, pbUserId: null }
+    if (!input.photo) {
+      const rec = await pb.collection('users').update(input.userId, { avatar: null })
+      return { data: toPublicUser(rec)! }
     }
-    return parsed as LocalSession
-  } catch {
-    return null
+    const blob = dataUrlToBlob(input.photo)
+    if (!blob) {
+      return {
+        error: { code: 'weak-password', message: 'Não foi possível ler a imagem escolhida.' },
+      }
+    }
+    const ext = blob.type.split('/')[1] || 'png'
+    const file = new File([blob], `avatar.${ext}`, { type: blob.type })
+    const rec = await pb.collection('users').update(input.userId, { avatar: file })
+    return { data: toPublicUser(rec)! }
+  } catch (err) {
+    return { error: mapError(err) }
   }
-}
-
-export function clearSession() {
-  localStorage.removeItem(SESSION_KEY)
-}
-
-export function signOut() {
-  clearSession()
-}
-
-export function getUserInitials(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('')
 }

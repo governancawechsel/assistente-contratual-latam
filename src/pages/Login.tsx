@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input'
 import { AuthShell } from '@/components/auth/AuthShell'
 import { AuthSubmitButton, AuthSwitchLink } from '@/components/auth/AuthButtons'
 import { useAuth } from '@/hooks/use-auth'
+import pb from '@/lib/pocketbase/client'
 
 const schema = z.object({
   email: z.string().email('Informe um e-mail no formato nome@exemplo.com'),
@@ -29,8 +30,11 @@ const inputClass =
   'bg-[#000E29]/60 border-white/10 text-white placeholder:text-white/25 focus-visible:ring-[#14CDD7] aria-[invalid=true]:border-[#FF7A85]'
 
 export default function Login() {
-  const { signIn } = useAuth()
+  const { signIn, requestPasswordReset } = useAuth()
   const [serverError, setServerError] = useState<string | null>(null)
+  // Conta antiga (criada pela ponte, com senha aleatória): oferece ativação.
+  const [precisaAtivar, setPrecisaAtivar] = useState<string | null>(null)
+  const [enviandoAtivacao, setEnviandoAtivacao] = useState(false)
 
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -39,13 +43,33 @@ export default function Login() {
   })
   const { isSubmitting } = form.formState
 
+  /**
+   * A conta existe mas a pessoa não tem senha (veio da ponte antiga).
+   * Não dá para perguntar ao servidor sem autenticar — o PocketBase não expõe
+   * e-mail cadastrado — então a oferta aparece junto da mensagem de erro e o
+   * clique dispara o e-mail de redefinição, que é o caminho legítimo.
+   */
   async function onSubmit(values: Values) {
     setServerError(null)
+    setPrecisaAtivar(null)
     const error = await signIn(values.email, values.password)
     if (error) {
       setServerError(error.message)
+      setPrecisaAtivar(values.email.trim().toLowerCase())
       toast.error(error.message)
     }
+  }
+
+  async function handleAtivar() {
+    if (!precisaAtivar || enviandoAtivacao) return
+    setEnviandoAtivacao(true)
+    const erro = await requestPasswordReset(precisaAtivar)
+    setEnviandoAtivacao(false)
+    if (erro) {
+      toast.error(erro.message)
+      return
+    }
+    toast.success('Enviamos um link para você criar sua senha. Confira o e-mail.')
   }
 
   return (
@@ -111,12 +135,22 @@ export default function Login() {
             />
 
             {serverError && (
-              <p
+              <div
                 role="alert"
-                className="text-sm text-[#FFC9CE] bg-[#FF7A85]/10 border border-[#FF7A85]/25 rounded-lg px-3 py-2"
+                className="text-sm text-[#FFC9CE] bg-[#FF7A85]/10 border border-[#FF7A85]/25 rounded-lg px-3 py-2 space-y-2"
               >
-                {serverError}
-              </p>
+                <p>{serverError}</p>
+                {precisaAtivar && (
+                  <button
+                    type="button"
+                    onClick={handleAtivar}
+                    disabled={enviandoAtivacao}
+                    className="text-[#7FE7EE] underline underline-offset-4 hover:text-white disabled:opacity-60"
+                  >
+                    {enviandoAtivacao ? 'Enviando…' : 'Já usava o sistema antes? Criar minha senha'}
+                  </button>
+                )}
+              </div>
             )}
 
             <AuthSubmitButton
