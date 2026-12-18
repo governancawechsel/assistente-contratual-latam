@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { ChatInput } from '@/components/ChatInput'
 import { ChatMessage } from '@/components/ChatMessage'
@@ -46,7 +46,23 @@ export default function Chat() {
   const [anexosPorMensagem, setAnexosPorMensagem] = useState<Record<string, Attachment[]>>({})
   const [erroAnexo, setErroAnexo] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
-  const bottomRef = useRef<HTMLDivElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+
+  /**
+   * Rolagem ancorada na pergunta.
+   *
+   * Antes a tela rolava sempre até o fim: ao enviar, a pergunta já nascia
+   * cortada acima do campo de texto. Agora, ao enviar (ou editar) um prompt, a
+   * pergunta sobe para o topo da área visível e a resposta cresce abaixo dela.
+   *
+   * `ancorarPerguntaRef` diz qual comportamento vale agora; `conversaAncoradaRef`
+   * guarda em qual conversa a âncora foi pedida, para o carregamento seguinte
+   * (inclusive o que acontece ao sair de /chat/nova para /chat/:id) não
+   * desfazer a âncora — e para abrir uma conversa antiga indo direto ao fim.
+   */
+  const ancorarPerguntaRef = useRef(false)
+  const conversaAncoradaRef = useRef<string | null>(null)
+  const alinhamentoPendenteRef = useRef(false)
 
   const isNew = !conversationId || conversationId === 'nova'
 
@@ -59,6 +75,11 @@ export default function Chat() {
     setAnexosPendentes([])
     setAnexosPorMensagem({})
     setErroAnexo(null)
+
+    // Abrir outra conversa volta ao comportamento normal (mostrar o fim).
+    if (!isNew && conversaAncoradaRef.current !== conversationId) {
+      ancorarPerguntaRef.current = false
+    }
 
     if (isNew || !pocketbaseIdentity) {
       setLoading(false)
@@ -80,6 +101,8 @@ export default function Chat() {
         setConversation(conv)
         setAnexosPorMensagem(agruparAnexos(anexos))
         setLoading(false)
+        // Conversa recém-criada por um envio: realinha a pergunta no topo.
+        if (ancorarPerguntaRef.current) alinhamentoPendenteRef.current = true
       })
       .catch(() => {
         if (cancelled) return
@@ -92,9 +115,35 @@ export default function Chat() {
     }
   }, [conversationId, isNew, pocketbaseIdentity?.pbUserId])
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-  }, [messages.length, streamText])
+  /**
+   * Posiciona a rolagem depois de cada render.
+   *
+   * - Ancorado na pergunta: alinha a última pergunta ao topo UMA vez por envio
+   *   (ou por carga da conversa). Não reage ao texto do stream, senão a tela
+   *   ficaria puxando o conteúdo a cada pedaço da resposta.
+   * - Sem âncora: vai para o fim, como ao retomar um histórico.
+   */
+  useLayoutEffect(() => {
+    const container = scrollRef.current
+    if (!container) return
+
+    if (!ancorarPerguntaRef.current) {
+      if (messages.length > 0) container.scrollTop = container.scrollHeight
+      return
+    }
+
+    if (!alinhamentoPendenteRef.current) return
+
+    const perguntas = container.querySelectorAll<HTMLElement>('[data-role="user"]')
+    const ultima = perguntas[perguntas.length - 1]
+    if (!ultima) return
+
+    const topoContainer = container.getBoundingClientRect().top
+    const topoPergunta = ultima.getBoundingClientRect().top
+    const deslocamento = topoPergunta - topoContainer + container.scrollTop
+    container.scrollTo({ top: Math.max(0, deslocamento - 8), behavior: 'smooth' })
+    alinhamentoPendenteRef.current = false
+  }, [messages, streamText, streaming, loading])
 
   // Anexos escolhidos na página inicial chegam por ?anexos=id,id (a conversa
   // ainda não existia lá). Aqui eles voltam para o campo, prontos para enviar.
@@ -175,6 +224,10 @@ export default function Chat() {
 
     const localId = `local-${Date.now()}`
     if (draft) setSearchParams({}, { replace: true })
+    // A pergunta enviada passa a ser o topo da tela.
+    ancorarPerguntaRef.current = true
+    conversaAncoradaRef.current = conversation?.id ?? 'nova'
+    alinhamentoPendenteRef.current = true
     setMessages((prev) => [
       ...prev,
       { id: localId, role: 'user', content: text, created: new Date().toISOString() },
@@ -194,6 +247,9 @@ export default function Chat() {
         signal: abortRef.current.signal,
         attachmentIds: anexos.map((a) => a.id),
       })
+      // A conversa recém-criada recebe a âncora: ao navegar para /chat/:id o
+      // carregamento não deve voltar a rolar para o fim.
+      conversaAncoradaRef.current = result.conversation.id
       setMessages((prev) => [
         ...prev.filter((m) => m.id !== localId),
         { id: 'user-final', role: 'user', content: text, created: new Date().toISOString() },
@@ -266,6 +322,10 @@ export default function Chat() {
     setEditingId(null)
     setEditText('')
     setMessages([...snapshot.slice(0, idx), edited])
+    // O prompt editado também passa a ser o topo da tela.
+    ancorarPerguntaRef.current = true
+    conversaAncoradaRef.current = conversation.id
+    alinhamentoPendenteRef.current = true
     setStreaming(true)
     setStreamText('')
     abortRef.current = new AbortController()
@@ -313,7 +373,7 @@ export default function Chat() {
 
   return (
     <div className="flex flex-col h-full relative">
-      <div className="flex-1 overflow-y-auto px-4 md:px-8 pb-60 pt-6">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 md:px-8 pb-60 pt-6">
         <div className="max-w-3xl mx-auto space-y-8">
           {loading && (
             <div
@@ -344,6 +404,7 @@ export default function Chat() {
               <ChatMessage
                 key={message.id}
                 role={message.role}
+                anchor={message.id}
                 anexos={anexosDaMensagem}
                 content={
                   isEditing ? (
@@ -384,7 +445,6 @@ export default function Chat() {
               className={streamText ? '' : 'opacity-50'}
             />
           )}
-          <div ref={bottomRef} />
         </div>
       </div>
 

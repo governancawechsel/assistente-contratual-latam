@@ -17,6 +17,11 @@ interface ChatMessageProps {
   actions?: React.ReactNode
   /** Documentos enviados nesta mensagem (só faz sentido na mensagem do usuário). */
   anexos?: Attachment[]
+  /**
+   * Marca o elemento no DOM (`data-anchor`) para a tela de conversa posicionar
+   * a rolagem nele — é assim que a mensagem recém-enviada sobe para o topo.
+   */
+  anchor?: string
 }
 
 export function ChatMessage({
@@ -26,6 +31,7 @@ export function ChatMessage({
   className,
   actions,
   anexos,
+  anchor,
 }: ChatMessageProps) {
   const { user } = useAuth()
   const isUser = role === 'user'
@@ -33,6 +39,8 @@ export function ChatMessage({
 
   return (
     <div
+      data-anchor={anchor}
+      data-role={role}
       className={cn(
         'group flex w-full gap-4 max-w-4xl animate-slide-up-fade',
         isUser ? 'justify-end' : 'justify-start',
