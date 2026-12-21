@@ -78,9 +78,15 @@ export default function Index() {
   }, [])
 
   /**
-   * Envia a primeira mensagem da nova conversa. A conversa é criada no envio,
-   * então os anexos vão por query string (?anexos=id,id) e a página de chat os
-   * recolhe — assim o arquivo já convertido não se perde na troca de rota.
+   * Envia a primeira mensagem da nova conversa.
+   *
+   * A conversa é criada no envio, então os anexos vão por query string
+   * (?anexos=id,id) e a página de chat os recolhe — assim o arquivo já
+   * convertido não se perde na troca de rota.
+   *
+   * `autoenviar=1` faz a página de chat disparar o envio assim que monta: sem
+   * isso o primeiro Enter (ou clique na setinha) apenas abria a conversa com o
+   * texto no campo, e a pessoa precisava enviar de novo.
    */
   function handleDraftSend() {
     const text = draft.trim()
@@ -88,6 +94,7 @@ export default function Index() {
     const params = new URLSearchParams()
     if (text) params.set('draft', text)
     if (anexos.length > 0) params.set('anexos', anexos.map((a) => a.id).join(','))
+    params.set('autoenviar', '1')
     navigate(`/chat/nova?${params.toString()}`)
   }
 

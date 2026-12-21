@@ -32,6 +32,12 @@ export default function Chat() {
   const navigate = useNavigate()
   const draft = searchParams.get('draft') ?? ''
   const anexosDaUrl = searchParams.get('anexos') ?? ''
+  /**
+   * `autoenviar=1` vem da tela inicial: lá o Enter (ou a setinha) abre a
+   * conversa já com a pergunta, e esta página dispara o envio sozinha. Sem
+   * isso o primeiro Enter só navegava e a pessoa precisava enviar de novo.
+   */
+  const autoenviar = searchParams.get('autoenviar') === '1'
 
   const [messages, setMessages] = useState<DisplayMessage[]>([])
   const [conversation, setConversation] = useState<Conversation | null>(null)
@@ -45,6 +51,13 @@ export default function Chat() {
   const [anexosPendentes, setAnexosPendentes] = useState<Attachment[]>([])
   const [anexosPorMensagem, setAnexosPorMensagem] = useState<Record<string, Attachment[]>>({})
   const [erroAnexo, setErroAnexo] = useState<string | null>(null)
+  /**
+   * Anexos vindos da tela inicial só ficam prontos quando o carregamento
+   * termina. O envio automático espera por isso para não mandar a pergunta
+   * sem o documento que a pessoa anexou.
+   */
+  const [anexosCarregados, setAnexosCarregados] = useState(!anexosDaUrl)
+  const autoEnviadoRef = useRef(false)
   const abortRef = useRef<AbortController | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
 
@@ -172,9 +185,15 @@ export default function Chat() {
   // Anexos escolhidos na página inicial chegam por ?anexos=id,id (a conversa
   // ainda não existia lá). Aqui eles voltam para o campo, prontos para enviar.
   useEffect(() => {
-    if (!anexosDaUrl) return
+    if (!anexosDaUrl) {
+      setAnexosCarregados(true)
+      return
+    }
     const ids = anexosDaUrl.split(',').filter(Boolean)
-    if (ids.length === 0) return
+    if (ids.length === 0) {
+      setAnexosCarregados(true)
+      return
+    }
     let cancelled = false
     Promise.all(
       ids.map((id) =>
@@ -183,19 +202,23 @@ export default function Chat() {
           .getOne(id)
           .catch(() => null),
       ),
-    ).then((regs) => {
-      if (cancelled) return
-      const encontrados: Attachment[] = regs
-        .filter((r) => !!r)
-        .map((r) => ({
-          id: r!.id,
-          nome: String(r!.nome || 'documento'),
-          mime: String(r!.mime || ''),
-          tamanho: Number(r!.tamanho || 0),
-          truncado: !!r!.truncado,
-        }))
-      if (encontrados.length > 0) setAnexosPendentes(encontrados)
-    })
+    )
+      .then((regs) => {
+        if (cancelled) return
+        const encontrados: Attachment[] = regs
+          .filter((r) => !!r)
+          .map((r) => ({
+            id: r!.id,
+            nome: String(r!.nome || 'documento'),
+            mime: String(r!.mime || ''),
+            tamanho: Number(r!.tamanho || 0),
+            truncado: !!r!.truncado,
+          }))
+        if (encontrados.length > 0) setAnexosPendentes(encontrados)
+      })
+      .finally(() => {
+        if (!cancelled) setAnexosCarregados(true)
+      })
     return () => {
       cancelled = true
     }
@@ -331,6 +354,30 @@ export default function Chat() {
     isNew,
     setSearchParams,
     draft,
+  ])
+
+  /**
+   * Envio automático da primeira pergunta.
+   *
+   * A tela inicial manda `autoenviar=1` junto com o texto. Este efeito dispara
+   * o envio uma única vez, assim que a sessão está pronta e os anexos (quando
+   * houver) chegaram da URL. É o que faz o primeiro Enter valer como envio,
+   * em vez de só abrir a conversa com o texto parado no campo.
+   */
+  useEffect(() => {
+    if (!autoenviar || autoEnviadoRef.current) return
+    if (!pocketbaseIdentity || streaming || !anexosCarregados) return
+    if (!input.trim() && anexosPendentes.length === 0) return
+    autoEnviadoRef.current = true
+    void handleSend()
+  }, [
+    autoenviar,
+    pocketbaseIdentity,
+    streaming,
+    anexosCarregados,
+    input,
+    anexosPendentes,
+    handleSend,
   ])
 
   const handleStop = useCallback(() => {
