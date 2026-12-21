@@ -1,15 +1,6 @@
 /// <reference path="../pb_data/types.d.ts" />
 /**
  * IMPORTAÇÃO TEMPORÁRIA do índice de arquivos (será removida).
- *
- * POST /backend/v1/_importar/inventario  { lote: [ {pasta, categoria, qtd, exemplos, busca}, ... ] }
- *
- * A coleção não tem regra pública (é caminho de rede interna), então a carga
- * inicial não pode vir do navegador. A rota exige o segredo IMPORT_KEY, que
- * existe só durante a importação e é apagado depois.
- *
- * O corpo é lido pelo requestInfo(); o `e.request.body` devolve o objeto
- * interno do Go, não o texto.
  */
 routerAdd('POST', '/backend/v1/_importar/inventario', (e) => {
   const esperado = $secrets.get('IMPORT_KEY')
@@ -22,26 +13,25 @@ routerAdd('POST', '/backend/v1/_importar/inventario', (e) => {
   const body = info.body || {}
   const lote = body.lote
   if (!lote || !lote.length) {
-    return e.badRequestError('Lote vazio. Tipo recebido: ' + typeof lote)
+    return e.badRequestError('Lote vazio.')
   }
 
-  const collection = e.app.findCollectionByNameOrId('inventario_arquivos')
-  let gravados = 0
-  let erro = ''
-  for (let i = 0; i < lote.length; i++) {
-    const item = lote[i]
-    try {
-      const record = new Record(collection)
-      record.set('pasta', String(item.pasta || ''))
-      record.set('categoria', String(item.categoria || ''))
-      record.set('qtd', Number(item.qtd || 0))
-      record.set('exemplos', String(item.exemplos || ''))
-      record.set('busca', String(item.busca || ''))
-      e.app.save(record)
-      gravados++
-    } catch (errItem) {
-      if (!erro) erro = 'item ' + i + ': ' + String(errItem).slice(0, 150)
-    }
+  // Diagnóstico: o que realmente chegou no primeiro item.
+  const item0 = lote[0]
+  const chaves = []
+  try {
+    for (const k in item0) chaves.push(k)
+  } catch (err) {
+    chaves.push('for-in falhou: ' + String(err).slice(0, 60))
   }
-  return e.json(200, { gravados: gravados, erro: erro })
+  const bruto = JSON.stringify(item0)
+  return e.json(200, {
+    tipoLote: typeof lote,
+    ehArray: Object.prototype.toString.call(lote),
+    tamanho: lote.length,
+    tipoItem: typeof item0,
+    chaves: chaves,
+    bruto: String(bruto).slice(0, 400),
+    viaColchete: String(item0 && item0['pasta']),
+  })
 })
