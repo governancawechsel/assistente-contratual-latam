@@ -5,11 +5,11 @@
  * POST /backend/v1/_importar/inventario  { lote: [ {pasta, categoria, qtd, exemplos, busca}, ... ] }
  *
  * A coleção não tem regra pública (é caminho de rede interna), então a carga
- * inicial não pode vir do navegador. Esta rota exige o segredo IMPORT_KEY, que
+ * inicial não pode vir do navegador. A rota exige o segredo IMPORT_KEY, que
  * existe só durante a importação e é apagado depois.
  *
- * O corpo é lido como texto e convertido com JSON.parse: o requestInfo().body
- * não estava entregando os itens do lote.
+ * O corpo é lido pelo requestInfo(); o `e.request.body` devolve o objeto
+ * interno do Go, não o texto.
  */
 routerAdd('POST', '/backend/v1/_importar/inventario', (e) => {
   const esperado = $secrets.get('IMPORT_KEY')
@@ -18,15 +18,11 @@ routerAdd('POST', '/backend/v1/_importar/inventario', (e) => {
     return e.forbiddenError('Importação não autorizada.')
   }
 
-  let body = null
-  try {
-    body = JSON.parse(String(e.request.body || ''))
-  } catch (err) {
-    return e.badRequestError('Corpo inválido: ' + String(err).slice(0, 80))
-  }
-  const lote = body && body.lote
+  const info = e.requestInfo()
+  const body = info.body || {}
+  const lote = body.lote
   if (!lote || !lote.length) {
-    return e.badRequestError('Lote vazio.')
+    return e.badRequestError('Lote vazio. Tipo recebido: ' + typeof lote)
   }
 
   const collection = e.app.findCollectionByNameOrId('inventario_arquivos')
@@ -44,7 +40,7 @@ routerAdd('POST', '/backend/v1/_importar/inventario', (e) => {
       e.app.save(record)
       gravados++
     } catch (errItem) {
-      if (!erro) erro = 'item ' + i + ': ' + String(errItem).slice(0, 120)
+      if (!erro) erro = 'item ' + i + ': ' + String(errItem).slice(0, 150)
     }
   }
   return e.json(200, { gravados: gravados, erro: erro })
