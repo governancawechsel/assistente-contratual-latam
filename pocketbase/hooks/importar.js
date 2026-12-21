@@ -3,14 +3,15 @@
  * IMPORTAÇÃO TEMPORÁRIA do índice de arquivos (será removida).
  *
  * POST /backend/v1/_importar/inventario  { lote: [ {pasta, qtd, exemplos, busca}, ... ] }
+ * DELETE /backend/v1/_importar/inventario  — limpa a coleção (recarga do zero)
+ * GET  /backend/v1/_importar/inventario  — conta o que está gravado
  *
  * A coleção não tem regra pública (é caminho de rede interna da Wechsel), então
  * a carga inicial não pode vir do navegador. A rota exige o segredo IMPORT_KEY,
  * que existe só durante a importação e é apagado depois.
  *
  * A categoria é o primeiro segmento da pasta ("PREVENTIVAS\2023\..." →
- * "PREVENTIVAS"); não vem no lote porque é derivável e repeti-la só engordaria
- * o arquivo de carga.
+ * "PREVENTIVAS"); não vem no lote porque é derivável.
  */
 routerAdd('POST', '/backend/v1/_importar/inventario', (e) => {
   const esperado = $secrets.get('IMPORT_KEY')
@@ -45,4 +46,27 @@ routerAdd('POST', '/backend/v1/_importar/inventario', (e) => {
     }
   }
   return e.json(200, { gravados: gravados, erro: erro })
+})
+
+/** Contagem do que está na coleção (conferência da carga). */
+routerAdd('GET', '/backend/v1/_importar/inventario', (e) => {
+  const esperado = $secrets.get('IMPORT_KEY')
+  if (String(e.request.header.get('X-Import-Key') || '') !== esperado) {
+    return e.forbiddenError('Não autorizado.')
+  }
+  const todos = e.app.findAllRecords('inventario_arquivos')
+  return e.json(200, { total: todos.length })
+})
+
+/** Limpa a coleção — usado quando a carga precisa recomeçar do zero. */
+routerAdd('DELETE', '/backend/v1/_importar/inventario', (e) => {
+  const esperado = $secrets.get('IMPORT_KEY')
+  if (String(e.request.header.get('X-Import-Key') || '') !== esperado) {
+    return e.forbiddenError('Não autorizado.')
+  }
+  const todos = e.app.findAllRecords('inventario_arquivos')
+  for (let i = 0; i < todos.length; i++) {
+    e.app.delete(todos[i])
+  }
+  return e.json(200, { apagados: todos.length })
 })
