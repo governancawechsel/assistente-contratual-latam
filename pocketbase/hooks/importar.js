@@ -1,10 +1,11 @@
 /// <reference path="../pb_data/types.d.ts" />
 /**
- * IMPORTAÇÃO TEMPORÁRIA do índice de arquivos (será removida).
+ * IMPORTAÇÃO TEMPORÁRIA do inventário de arquivos (será removida).
  *
- * POST /backend/v1/_importar/inventario  { lote: [ {pasta, qtd, exemplos, busca}, ... ] }
+ * POST   /backend/v1/_importar/inventario  { lote: [ {pasta, qtd, exemplos, busca}, ... ] }
+ * GET    /backend/v1/_importar/inventario  — conta o que está gravado
  * DELETE /backend/v1/_importar/inventario  — limpa a coleção (recarga do zero)
- * GET  /backend/v1/_importar/inventario  — conta o que está gravado
+ * PUT    /backend/v1/_importar/inventario  { mapa: "..." } — grava o mapa de pastas
  *
  * A coleção não tem regra pública (é caminho de rede interna da Wechsel), então
  * a carga inicial não pode vir do navegador. A rota exige o segredo IMPORT_KEY,
@@ -12,6 +13,11 @@
  *
  * A categoria é o primeiro segmento da pasta ("PREVENTIVAS\2023\..." →
  * "PREVENTIVAS"); não vem no lote porque é derivável.
+ *
+ * O MAPA (árvore de 2 níveis, ~9 KB) vai para fontes_estruturadas como
+ * tipo="inventario_mapa": o hook o injeta quando a pergunta pede um documento.
+ * Fica aqui, e não numa migration, porque 14 KB de texto numa migration é
+ * frágil de editar — e o mapa é dado, não estrutura.
  */
 routerAdd('POST', '/backend/v1/_importar/inventario', (e) => {
   const esperado = $secrets.get('IMPORT_KEY')
@@ -46,6 +52,42 @@ routerAdd('POST', '/backend/v1/_importar/inventario', (e) => {
     }
   }
   return e.json(200, { gravados: gravados, erro: erro })
+})
+
+/** Grava (ou substitui) o mapa de pastas em fontes_estruturadas. */
+routerAdd('PUT', '/backend/v1/_importar/inventario', (e) => {
+  const esperado = $secrets.get('IMPORT_KEY')
+  if (String(e.request.header.get('X-Import-Key') || '') !== esperado) {
+    return e.forbiddenError('Não autorizado.')
+  }
+  const body = e.requestInfo().body || {}
+  const mapa = String(body.mapa || '')
+  if (!mapa) return e.badRequestError('Mapa vazio.')
+
+  const collection = e.app.findCollectionByNameOrId('fontes_estruturadas')
+  try {
+    const antigos = e.app.findRecordsByFilter(
+      'fontes_estruturadas',
+      'tipo = "inventario_mapa"',
+      '',
+      10,
+      0,
+    )
+    for (let i = 0; i < antigos.length; i++) {
+      e.app.delete(antigos[i])
+    }
+  } catch (errLimpa) {}
+
+  const record = new Record(collection)
+  record.set('tipo', 'inventario_mapa')
+  record.set('titulo', 'Inventário de arquivos da rede — mapa de pastas')
+  record.set(
+    'gatilhos',
+    'onde fica,onde esta,qual a pasta,caminho,localizar,arquivo,arquivos,documento,documentos,pasta,pastas,repositorio,servidor,rede,inventario',
+  )
+  record.set('conteudo', mapa)
+  e.app.save(record)
+  return e.json(200, { gravado: true, chars: mapa.length })
 })
 
 /** Contagem do que está na coleção (conferência da carga). */

@@ -884,6 +884,192 @@ routerAdd(
       $app.logger().error('fontes_estruturadas: falha', 'erro', String(errEst))
     }
 
+    // ---- INVENTÁRIO DE ARQUIVOS (onde fica cada documento) ----
+    // Por que existe: a rede da Wechsel tem 118 mil arquivos do contrato LATAM
+    // numa pasta de servidor. A pessoa pergunta "onde encontro o croqui de JJD"
+    // e o agente não tinha como saber. A coleção inventario_arquivos guarda uma
+    // entrada por PASTA (4.209), com contagem e exemplos de nomes.
+    //
+    // Dois caminhos, porque um só não serve:
+    //  1. MAPA — a árvore de pastas até 2 níveis (9 KB) vai sempre que a
+    //     pergunta é sobre localizar documento. Responde "o que existe" e
+    //     "onde fica o assunto X" sem busca.
+    //  2. BUSCA — quando a pergunta traz uma palavra específica (sigla de base,
+    //     tipo de documento, nome de pessoa), filtra a coleção e traz as pastas
+    //     que casam, com os exemplos de arquivo.
+    try {
+      const chvInv = String(message || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim()
+
+      // Palavras comuns que não servem como filtro de busca.
+      const PARADAS_INV = [
+        'que',
+        'qual',
+        'quais',
+        'onde',
+        'como',
+        'para',
+        'por',
+        'com',
+        'dos',
+        'das',
+        'uma',
+        'uns',
+        'umas',
+        'tem',
+        'ter',
+        'esta',
+        'estao',
+        'fica',
+        'ficam',
+        'encontro',
+        'achar',
+        'acho',
+        'salvo',
+        'pasta',
+        'pastas',
+        'arquivo',
+        'arquivos',
+        'documento',
+        'documentos',
+        'localizar',
+        'localiza',
+        'rede',
+        'servidor',
+        'favor',
+        'voce',
+        'pode',
+        'mostra',
+        'mostrar',
+        'quero',
+        'preciso',
+        'saber',
+        'sobre',
+        'mais',
+        'menos',
+        'aqui',
+        'ali',
+        'ele',
+        'ela',
+        'isso',
+        'este',
+        'esse',
+        'aquela',
+        'aquele',
+        'nos',
+        'nas',
+        'num',
+        'numa',
+        'pelo',
+        'pela',
+        'seu',
+        'sua',
+        'meu',
+        'minha',
+        'ser',
+        'sao',
+        'foi',
+        'era',
+        'tinha',
+        'ha',
+        'ja',
+        'nao',
+        'sim',
+        'de',
+        'da',
+        'do',
+        'em',
+        'no',
+        'na',
+        'os',
+        'as',
+        'um',
+        'a',
+        'o',
+      ]
+
+      // Gatilho: a pergunta é sobre ONDE está um documento.
+      const pedeArquivo =
+        /(onde (fica|esta|estao|encontro|acho|salvo|guardad)|qual (a )?(pasta|caminho|local)|em que pasta|localizar|localiza|arquivo|arquivos|documento|documentos|pasta|pastas|repositorio|servidor|rede|share|drive|planilha|pdf|croqui|foto|fotos|evidencia|comprovante|relatorio|laudo|atestado|nota fiscal|ordem de servico|ordem de compra|medicao|credenciamento|termo)/i.test(
+          chvInv + ' ',
+        )
+
+      if (pedeArquivo) {
+        // 1) Mapa de pastas: vem inteiro, é pequeno.
+        const mapa = $app.findRecordsByFilter(
+          'fontes_estruturadas',
+          'tipo = "inventario_mapa"',
+          '',
+          1,
+          0,
+        )
+        let blocoMapa = ''
+        if (mapa.length > 0) {
+          blocoMapa = '\n\n' + mapa[0].getString('conteudo')
+        }
+
+        // 2) Busca por palavra: só as pastas que casam, no máximo 12.
+        const termos = chvInv
+          .replace(/[^a-z0-9 ]+/g, ' ')
+          .split(' ')
+          .filter(function (t) {
+            return t.length > 2 && PARADAS_INV.indexOf(t) < 0
+          })
+        let blocoBusca = ''
+        if (termos.length > 0) {
+          const filtro = termos
+            .slice(0, 4)
+            .map(function (t) {
+              return 'busca ~ "' + t + '"'
+            })
+            .join(' && ')
+          let achados = []
+          try {
+            achados = $app.findRecordsByFilter('inventario_arquivos', filtro, '-qtd', 12, 0)
+          } catch (errFiltro) {
+            achados = []
+          }
+          if (achados.length > 0) {
+            const linhas = []
+            for (let i = 0; i < achados.length; i++) {
+              const r = achados[i]
+              linhas.push(
+                '- ' +
+                  r.getString('pasta') +
+                  ' (' +
+                  r.getInt('qtd') +
+                  ' arquivos)' +
+                  (r.getString('exemplos') ? ' — ex.: ' + r.getString('exemplos') : ''),
+              )
+            }
+            blocoBusca =
+              '\n\nPASTAS QUE CASAM COM A PERGUNTA (as mais cheias primeiro):\n' + linhas.join('\n')
+          }
+        }
+
+        if (blocoMapa || blocoBusca) {
+          perguntaEnviada =
+            perguntaEnviada +
+            '\n\n---\nINVENTÁRIO DE ARQUIVOS DO CONTRATO LATAM (rede interna da Wechsel). ' +
+            'Use ESTES dados para dizer onde um documento fica. Monte o caminho completo juntando a RAIZ ' +
+            'com a pasta indicada, separando por barra invertida. ' +
+            'Se a pasta exata não aparecer, diga em qual PASTA PRINCIPAL o assunto está e o que existe lá — ' +
+            'nunca invente caminho nem nome de arquivo que não esteja aqui. ' +
+            'Não confunda este inventário com os documentos indexados na memória: aqui são arquivos da rede, ' +
+            'que a pessoa abre pelo caminho; os da memória você lê e responde o conteúdo.' +
+            blocoMapa +
+            blocoBusca +
+            '\n\nFIM DO INVENTÁRIO DE ARQUIVOS.'
+        }
+      }
+    } catch (errInv) {
+      $app.logger().error('inventario: falha', 'erro', String(errInv))
+    }
+
     // ---- DOCUMENTOS NA MEMÓRIA (manifesto) ----
     // Por que existe: o RAG entrega trechos, não um inventário. Pergunta sobre a
     // EXISTÊNCIA de um documento não casa vetorialmente com nada útil, e o modelo
