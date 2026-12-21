@@ -990,6 +990,8 @@ routerAdd(
         'um',
         'a',
         'o',
+        'base',
+        'bases',
       ]
 
       // Gatilho: a pergunta é sobre ONDE está um documento.
@@ -1021,17 +1023,22 @@ routerAdd(
           })
         let blocoBusca = ''
         if (termos.length > 0) {
-          const filtro = termos
-            .slice(0, 4)
-            .map(function (t) {
-              return 'busca ~ "' + t + '"'
-            })
-            .join(' && ')
+          // Recuo progressivo: exige todos os termos; se não achar nada, solta
+          // o último até achar. Sem isso, uma palavra que não existe em nenhum
+          // caminho ("base") zerava a busca inteira.
           let achados = []
-          try {
-            achados = $app.findRecordsByFilter('inventario_arquivos', filtro, '-qtd', 12, 0)
-          } catch (errFiltro) {
-            achados = []
+          for (let n = Math.min(termos.length, 4); n >= 1 && achados.length === 0; n--) {
+            const filtro = termos
+              .slice(0, n)
+              .map(function (t) {
+                return 'busca ~ "' + t + '"'
+              })
+              .join(' && ')
+            try {
+              achados = $app.findRecordsByFilter('inventario_arquivos', filtro, '-qtd', 12, 0)
+            } catch (errFiltro) {
+              achados = []
+            }
           }
           if (achados.length > 0) {
             const linhas = []
