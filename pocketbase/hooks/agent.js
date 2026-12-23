@@ -1077,6 +1077,151 @@ routerAdd(
       $app.logger().error('inventario: falha', 'erro', String(errInv))
     }
 
+    // ---- MONITORAMENTO LATAM (planilha Base_Monitoramento) ----
+    // Por que existe: a planilha Base_Monitoramento (biblioteca Governança
+    // LATAM / pasta Agente) é atualizada várias vezes ao dia e é a fonte do
+    // que está aberto hoje. Sem este bloco o agente respondia "não tenho dado
+    // operacional" — ou pior, tentava deduzir do contrato.
+    //
+    // Dois níveis:
+    //  1. RESUMO do dia (2,6 KB) — painel, abertas por base, preventivas,
+    //     satisfação e controle de ordens. Vem inteiro quando o assunto é
+    //     monitoramento.
+    //  2. OS ABERTAS — a lista completa (628 ordens) não cabe em toda conversa;
+    //     entra filtrada pela base citada na pergunta, ou pelas mais críticas
+    //     quando a pergunta é geral.
+    try {
+      const chvMon = String(message || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim()
+
+      const pedeMonitoramento =
+        /(monitoramento|ordem de servico|ordem de serviço|o\.?s\b|os aberta|abertas|corretiva|corretivas|preventiva|preventivas|sla|fora do prazo|prazo|atencao|atencao|urgente|urgentes|painel|indicador|indicadores|satisfacao|satisfacao|pesquisa|orcamento|orcamentista|chamado|chamados|pendente|pendentes|backlog|fila)/i.test(
+          chvMon + ' ',
+        )
+
+      if (pedeMonitoramento) {
+        const resumoRec = $app.findRecordsByFilter(
+          'fontes_estruturadas',
+          'tipo = "monitoramento_resumo"',
+          '',
+          1,
+          0,
+        )
+        if (resumoRec.length > 0) {
+          let bloco =
+            '\n\n---\nMONITORAMENTO LATAM — ESTADO ATUAL (planilha Base_Monitoramento, ' +
+            'biblioteca Governança LATAM, atualizada pela Wechsel). ' +
+            'Use ESTES números para falar de ordem aberta, prazo, SLA e indicador. ' +
+            'São o retrato do momento da carga: diga a data da atualização que aparece no topo. ' +
+            'Não misture com o escopo do contrato — aqui é a OPERAÇÃO do dia.\n\n' +
+            resumoRec[0].getString('conteudo')
+
+          // Recorte por base, quando a pergunta cita uma sigla.
+          const siglas = []
+          try {
+            const amostra = $app.findRecordsByFilter('monitoramento_os', 'fonte != ""', '', 2000, 0)
+            for (let i = 0; i < amostra.length; i++) {
+              const b = String(amostra[i].getString('base') || '')
+                .trim()
+                .toUpperCase()
+              if (b && siglas.indexOf(b) < 0) siglas.push(b)
+            }
+          } catch (errSiglas) {}
+
+          let baseCitada = ''
+          for (let i = 0; i < siglas.length; i++) {
+            const alvo = ' ' + siglas[i] + ' '
+            if ((' ' + chvMon.toUpperCase().replace(/[^A-Z0-9]+/g, ' ') + ' ').indexOf(alvo) >= 0) {
+              if (siglas[i].length >= 2) {
+                baseCitada = siglas[i]
+                break
+              }
+            }
+          }
+
+          let lista = []
+          if (baseCitada) {
+            try {
+              lista = $app.findRecordsByFilter(
+                'monitoramento_os',
+                'base = "' + baseCitada + '"',
+                'dias_prazo',
+                40,
+                0,
+              )
+            } catch (errLista) {}
+            if (lista.length > 0) {
+              const linhas = []
+              for (let i = 0; i < lista.length; i++) {
+                const r = lista[i]
+                linhas.push(
+                  '- OS ' +
+                    r.getString('os') +
+                    ' | ' +
+                    r.getString('monitoramento') +
+                    ' | ' +
+                    r.getString('sla') +
+                    ' | ' +
+                    r.getInt('dias_prazo') +
+                    ' dias de prazo | aberta em ' +
+                    r.getString('abertura') +
+                    ' | prazo ' +
+                    r.getString('data_max') +
+                    (r.getString('observacao') ? ' | ' + r.getString('observacao') : ''),
+                )
+              }
+              bloco +=
+                '\n\nORDENS ABERTAS DA BASE ' +
+                baseCitada +
+                ' (' +
+                lista.length +
+                ' encontradas, as de menor folga de prazo primeiro):\n' +
+                linhas.join('\n')
+            }
+          } else {
+            // Pergunta geral: as mais críticas, para dar concretude ao resumo.
+            try {
+              lista = $app.findRecordsByFilter(
+                'monitoramento_os',
+                'monitoramento = "Urgente"',
+                'dias_prazo',
+                15,
+                0,
+              )
+            } catch (errCrit) {}
+            if (lista.length > 0) {
+              const linhas = []
+              for (let i = 0; i < lista.length; i++) {
+                const r = lista[i]
+                linhas.push(
+                  '- OS ' +
+                    r.getString('os') +
+                    ' | ' +
+                    r.getString('base') +
+                    ' | ' +
+                    r.getInt('dias_prazo') +
+                    ' dias de prazo | prazo ' +
+                    r.getString('data_max'),
+                )
+              }
+              bloco +=
+                '\n\nORDENS MAIS CRÍTICAS (urgentes, menor folga primeiro; se a pessoa perguntar por uma ' +
+                'base específica, diga que informe a sigla para eu trazer a lista dela):\n' +
+                linhas.join('\n')
+            }
+          }
+
+          perguntaEnviada = perguntaEnviada + bloco + '\n\nFIM DO MONITORAMENTO.'
+        }
+      }
+    } catch (errMon) {
+      $app.logger().error('monitoramento: falha', 'erro', String(errMon))
+    }
+
     // ---- DOCUMENTOS NA MEMÓRIA (manifesto) ----
     // Por que existe: o RAG entrega trechos, não um inventário. Pergunta sobre a
     // EXISTÊNCIA de um documento não casa vetorialmente com nada útil, e o modelo
