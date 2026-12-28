@@ -1116,7 +1116,9 @@ routerAdd(
             '\n\n---\nMONITORAMENTO LATAM — ESTADO ATUAL (planilha Base_Monitoramento, ' +
             'biblioteca Governança LATAM, atualizada pela Wechsel). ' +
             'Use ESTES números para falar de ordem aberta, prazo, SLA e indicador. ' +
-            'São o retrato do momento da carga: diga a data da atualização que aparece no topo. ' +
+            'OBRIGATÓRIO: comece a resposta dizendo de quando é o dado e que o quadro pode ter ' +
+            'mudado desde então. NUNCA use "atualmente", "agora" ou "neste momento" para um ' +
+            'número da planilha — diga "na base de <data>". ' +
             'Não misture com o escopo do contrato — aqui é a OPERAÇÃO do dia.\n\n' +
             resumoRec[0].getString('conteudo')
 
