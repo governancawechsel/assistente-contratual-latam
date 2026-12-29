@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Share, Star, Settings, ShieldCheck } from 'lucide-react'
+import { Star, Settings, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useLocation, useParams } from 'react-router-dom'
@@ -82,14 +82,6 @@ export function Header() {
       </div>
 
       <div className="flex items-center gap-1 md:gap-2 shrink-0">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="rounded-full text-white/60 hover:text-white hover:bg-white/10"
-          aria-label="Compartilhar"
-        >
-          <Share className="w-4 h-4" />
-        </Button>
         <Button
           variant="ghost"
           size="icon"
