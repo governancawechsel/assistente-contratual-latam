@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Star, Settings, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { useLocation, useParams } from 'react-router-dom'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -65,13 +64,6 @@ export function Header() {
             <h2 className="font-medium text-sm md:text-base text-white/90 truncate">
               Consulta contratual
             </h2>
-            <Badge
-              variant="secondary"
-              className="hidden sm:inline-flex bg-[#14CDD7]/10 hover:bg-[#14CDD7]/15 text-[#7FE7EE] text-xs font-normal border border-[#14CDD7]/25"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-[#14CDD7] mr-1.5" />
-              Confidencial
-            </Badge>
           </div>
         ) : (
           <div className="hidden md:flex items-center gap-2 text-xs text-white/45">
