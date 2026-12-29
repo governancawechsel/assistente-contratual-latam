@@ -1356,7 +1356,9 @@ routerAdd(
             '\n\nCOMO USAR: calcule a consequência (quantas OS faltam para a meta, em que faixa da tabela 3.5 ' +
             'o índice cai, quantos meses consecutivos abaixo), ranqueie as bases que puxam o resultado e ' +
             'diga o que fazer. Não repita só o percentual. Valor em reais continua proibido (seção 11.1); ' +
-            'percentual de multa pode ser informado (11.2).' +
+            'percentual de multa pode ser informado (11.2). Quando pedirem um recorte que você não tem ' +
+            '(indicador por área, cliente ou equipamento; OS linha a linha; situação documental), diga o ' +
+            'que falta e aponte o painel da seção 22, sem parar em "não tenho".' +
             '\n\nFIM DOS INDICADORES CONTRATUAIS.'
 
           perguntaEnviada = perguntaEnviada + blocoInd
