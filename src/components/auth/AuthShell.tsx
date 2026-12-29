@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { WechselLogo } from '@/components/WechselLogo'
+import { AssistantMascot } from '@/components/AssistantMascot'
 
 /**
  * Moldura visual compartilhada por Login, Cadastro e Recuperação de senha.
@@ -40,6 +41,8 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       <footer className="relative z-10 py-6 text-center text-xs text-white/25">
         © {new Date().getFullYear()} Wechsel · soluções integradas
       </footer>
+
+      <AssistantMascot />
     </div>
   )
 }
