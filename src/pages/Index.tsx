@@ -1,4 +1,14 @@
-import { FileText, ListChecks, CalendarClock, ShieldCheck, Users, Wrench } from 'lucide-react'
+import {
+  FileText,
+  ListChecks,
+  CalendarClock,
+  ShieldCheck,
+  Users,
+  Wrench,
+  Activity,
+  TrendingUp,
+  Info,
+} from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -19,12 +29,18 @@ function greeting(): string {
   return 'Boa noite'
 }
 
+/**
+ * Sugestões de partida: cobrem as quatro frentes que o assistente domina hoje —
+ * regra contratual, prazo de atendimento, rotina de campo e retrato operacional.
+ */
 const QUICK_ACTIONS = [
   { icon: FileText, label: 'Escopo do Anexo 01' },
   { icon: ListChecks, label: 'Prazos de SLA' },
   { icon: CalendarClock, label: 'Periodicidade das rondas' },
-  { icon: Wrench, label: 'PMOC e climatização' },
+  { icon: Activity, label: 'OS abertas por base' },
+  { icon: TrendingUp, label: 'Indicadores do contrato' },
   { icon: Users, label: 'Equipe e regime de trabalho' },
+  { icon: Wrench, label: 'PMOC e climatização' },
 ]
 
 export default function Index() {
@@ -111,7 +127,7 @@ export default function Index() {
             {firstName ? `, ${firstName}` : ''}
           </h1>
           <p className="text-white/55 text-base md:text-lg max-w-xl mx-auto">
-            Consultas sobre o escopo técnico do contrato de manutenção predial{' '}
+            Consultas sobre o contrato de manutenção predial{' '}
             <span className="text-[#7FE7EE]">Wechsel × LATAM</span>.
           </p>
         </div>
@@ -131,7 +147,7 @@ export default function Index() {
         </div>
 
         {/* Sugestões */}
-        <ScrollArea className="w-full whitespace-nowrap mb-12">
+        <ScrollArea className="w-full whitespace-nowrap mb-10">
           <div className="flex w-max space-x-3 mx-auto pb-4 px-2">
             {QUICK_ACTIONS.map((action, i) => (
               <Button
@@ -148,27 +164,43 @@ export default function Index() {
           <ScrollBar orientation="horizontal" className="hidden" />
         </ScrollArea>
 
-        {/* Cartões de contexto */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-10 max-w-3xl mx-auto w-full">
-          <div className="relative rounded-3xl p-6 h-44 overflow-hidden border border-[#14CDD7]/15 bg-gradient-to-br from-[#073A79]/35 to-[#3B118D]/20">
+        {/* O que a base cobre */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 max-w-3xl mx-auto w-full">
+          <div className="relative rounded-3xl p-6 h-48 overflow-hidden border border-[#14CDD7]/15 bg-gradient-to-br from-[#073A79]/35 to-[#3B118D]/20">
             <div className="absolute -top-10 -right-10 w-32 h-32 rounded-full bg-[#14CDD7]/15 blur-3xl" />
             <div className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#7FE7EE] bg-[#14CDD7]/10 border border-[#14CDD7]/20 px-2.5 py-1 rounded-full mb-3">
               <ShieldCheck className="w-3 h-3" />
-              Fonte oficial
+              Regra contratual
             </div>
-            <h3 className="font-display text-white font-semibold mb-2">Base contratual</h3>
+            <h3 className="font-display text-white font-semibold mb-2">Contrato e anexos</h3>
             <p className="text-sm text-white/55 leading-relaxed">
-              Respostas fundamentadas no contrato assinado e nos anexos de escopo, SLA, PMOC, rondas
-              e LPU, com a origem de cada afirmação indicada.
+              Escopo, níveis de serviço, PMOC, rondas, LPU de serviços e materiais, obrigações e
+              prazos — direto do contrato assinado e dos seus anexos.
             </p>
           </div>
 
-          <div className="relative rounded-3xl p-6 h-44 overflow-hidden border border-white/[0.06] bg-white/[0.03]">
+          <div className="relative rounded-3xl p-6 h-48 overflow-hidden border border-white/[0.06] bg-white/[0.03]">
             <div className="absolute -bottom-10 -left-8 w-28 h-28 rounded-full bg-[#CCF224]/10 blur-3xl" />
-            <h3 className="font-display text-white font-semibold mb-2 mt-1">Como funciona</h3>
+            <div className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#B9D96B] bg-[#CCF224]/10 border border-[#CCF224]/20 px-2.5 py-1 rounded-full mb-3">
+              <Activity className="w-3 h-3" />
+              Operação
+            </div>
+            <h3 className="font-display text-white font-semibold mb-2">Monitoramento e índices</h3>
             <p className="text-sm text-white/55 leading-relaxed">
-              Pergunte em linguagem natural. O assistente separa o que é contrato, o que é norma
-              oficial e o que é interpretação técnica — e avisa quando algo não está previsto.
+              Ordens em aberto, prazos, preventivas e os quatro indicadores do contrato — com a data
+              do dado e leitura do que ele significa.
+            </p>
+          </div>
+        </div>
+
+        {/* Aviso de atualização — o dado é um retrato, não o tempo real */}
+        <div className="max-w-3xl mx-auto w-full mb-10">
+          <div className="flex items-start gap-2.5 rounded-2xl border border-white/[0.06] bg-white/[0.02] px-4 py-3">
+            <Info className="w-4 h-4 text-[#14CDD7]/70 shrink-0 mt-0.5" />
+            <p className="text-xs text-white/45 leading-relaxed">
+              Os números operacionais refletem a última atualização da base de monitoramento,
+              informada em cada resposta. Entre a atualização e a sua consulta a operação pode ter
+              mudado — para o estado do momento, consulte o sistema de origem.
             </p>
           </div>
         </div>
