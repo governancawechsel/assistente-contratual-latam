@@ -5,28 +5,33 @@ import { cn } from '@/lib/utils'
 
 /**
  * Bonequinho do assistente no canto inferior esquerdo.
- * Flutua suavemente, "respira" com um halo pulsante e reage ao ponteiro.
- * Pode ser dispensado; volta a aparecer no próximo carregamento.
+ * Flutua suavemente, tem halo pulsante e reage ao ponteiro. Pode ser
+ * dispensado; volta a aparecer no próximo carregamento.
  */
-export function AssistantMascot() {
+export function AssistantMascot({ offsetForSidebar = false }: { offsetForSidebar?: boolean }) {
   const [open, setOpen] = useState(true)
   const [hint, setHint] = useState(false)
 
   useEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (reduce) return
-    const t = window.setTimeout(() => setHint(true), 2000)
-    const u = window.setTimeout(() => setHint(false), 9000)
+    const show = window.setTimeout(() => setHint(true), 2000)
+    const hide = window.setTimeout(() => setHint(false), 9000)
     return () => {
-      window.clearTimeout(t)
-      window.clearTimeout(u)
+      window.clearTimeout(show)
+      window.clearTimeout(hide)
     }
   }, [])
 
   if (!open) return null
 
   return (
-    <div className="pointer-events-none fixed bottom-4 left-3 z-50 sm:bottom-6 sm:left-5">
+    <div
+      className={cn(
+        'pointer-events-none fixed bottom-4 left-3 z-50 sm:bottom-6 sm:left-5',
+        offsetForSidebar && 'md:left-[17.5rem]',
+      )}
+    >
       <div className="group relative flex items-end gap-2">
         {/* Balão */}
         <div
