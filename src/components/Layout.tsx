@@ -2,6 +2,7 @@ import { Outlet } from 'react-router-dom'
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
 import { AppSidebar } from '@/components/AppSidebar'
 import { Header } from '@/components/Header'
+import { AssistantMascot } from '@/components/AssistantMascot'
 
 export default function Layout() {
   return (
@@ -31,6 +32,7 @@ export default function Layout() {
             <Outlet />
           </main>
         </SidebarInset>
+        <AssistantMascot />
       </SidebarProvider>
     </div>
   )

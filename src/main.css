@@ -100,6 +100,37 @@
   .animate-slide-up-fade {
     animation: slide-up-fade 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
+
+  /* Bonequinho do assistente: flutuação e halo */
+  @keyframes mascot-float {
+    0%,
+    100% {
+      transform: translateY(0) rotate(0deg);
+    }
+    50% {
+      transform: translateY(-7px) rotate(-1.2deg);
+    }
+  }
+
+  .animate-mascot-float {
+    animation: mascot-float 5.5s ease-in-out infinite;
+  }
+
+  @keyframes mascot-glow {
+    0%,
+    100% {
+      opacity: 0.35;
+      transform: scale(0.92);
+    }
+    50% {
+      opacity: 0.75;
+      transform: scale(1.06);
+    }
+  }
+
+  .animate-mascot-glow {
+    animation: mascot-glow 4.2s ease-in-out infinite;
+  }
 }
 
 /* ============================================================
