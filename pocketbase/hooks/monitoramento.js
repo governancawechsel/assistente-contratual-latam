@@ -4,14 +4,19 @@
  *
  * POST /backend/v1/monitoramento/sincronizar
  *   Header: X-Sync-Key: <MONITORAMENTO_SYNC_KEY>
- *   Corpo: { resumo: "...", os: [ {...}, ... ], atualizado: "dd/mm/aaaa hh:mm" }
+ *   Corpo: {
+ *     resumo: "...",                       // resumo do dia (hook injeta)
+ *     os: [ {...}, ... ],                  // OS corretivas abertas
+ *     indicadores: [ {...}, ... ],         // indicadores contratuais calculados
+ *     atualizado: "dd/mm/aaaa hh:mm",      // data da planilha, não a do processamento
+ *   }
  *
- * POR QUE ESTA ROTA EXISTE: a planilha Base_Monitoramento vive no SharePoint e
+ * POR QUE ESTA ROTA EXISTE: as planilhas de monitoramento vivem no SharePoint e
  * o pod do Skip não tem credencial da Microsoft (SKIP_CONNECTORS_URL/TOKEN
  * chegam vazios — conferido). Quem tem a conexão é a sessão do assistente, que
- * baixa o arquivo, calcula os blocos e manda aqui. A rota só grava: substitui a
- * carga anterior inteira (delete + insert), para a base do agente refletir
- * sempre o último estado — ordem fechada sai, ordem nova entra.
+ * baixa os arquivos, calcula os indicadores e manda aqui. A rota SÓ GRAVA:
+ * substitui a carga anterior inteira (delete + insert), para a base do agente
+ * refletir sempre o último estado.
  *
  * SEGREDO: MONITORAMENTO_SYNC_KEY, criado na configuração da integração e
  * rotacionável sem mexer no código.
@@ -27,8 +32,51 @@ routerAdd('POST', '/backend/v1/monitoramento/sincronizar', (e) => {
   const resumo = String(body.resumo || '')
   const atualizado = String(body.atualizado || '')
   const os = body.os || []
+  const indicadores = body.indicadores || []
   if (!resumo || !os.length) {
     return e.badRequestError('Carga vazia: informe resumo e a lista de OS.')
+  }
+
+  let erro = ''
+
+  // 0) Indicadores contratuais (Anexo 02). O cálculo vem de
+  // scripts/gera_indicadores.py, que aplica a fórmula do contrato com
+  // numerador e denominador explícitos. Interpretar é trabalho do agente.
+  let indicadoresGravados = 0
+  if (indicadores.length) {
+    try {
+      const velhosInd = e.app.findRecordsByFilter('indicadores_sla', 'fonte != ""', '', 6000, 0)
+      for (let i = 0; i < velhosInd.length; i++) e.app.delete(velhosInd[i])
+    } catch (errLimpaInd) {
+      $app.logger().error('monitoramento: falha ao limpar indicadores', 'erro', String(errLimpaInd))
+    }
+    try {
+      const colInd = e.app.findCollectionByNameOrId('indicadores_sla')
+      for (let i = 0; i < indicadores.length; i++) {
+        const it = indicadores[i]
+        try {
+          const rec = new Record(colInd)
+          rec.set('indicador', String(it.indicador || ''))
+          rec.set('escopo', String(it.escopo || ''))
+          rec.set('base', String(it.base || ''))
+          rec.set('periodo', String(it.periodo || ''))
+          rec.set('numerador', Number(it.numerador || 0))
+          rec.set('denominador', Number(it.denominador || 0))
+          rec.set('valor', Number(it.valor || 0))
+          rec.set('meta', Number(it.meta || 0))
+          rec.set('situacao', String(it.situacao || ''))
+          rec.set('leitura', String(it.leitura || ''))
+          rec.set('data_dado', atualizado)
+          rec.set('fonte', 'monitoramento')
+          e.app.save(rec)
+          indicadoresGravados++
+        } catch (errInd) {
+          if (!erro) erro = 'indicador ' + i + ': ' + String(errInd).slice(0, 120)
+        }
+      }
+    } catch (errColInd) {
+      $app.logger().error('monitoramento: coleção de indicadores', 'erro', String(errColInd))
+    }
   }
 
   // 1) Substitui a carga anterior. A base é sempre o retrato mais recente.
@@ -46,7 +94,6 @@ routerAdd('POST', '/backend/v1/monitoramento/sincronizar', (e) => {
   // 2) Grava as OS abertas.
   const collection = e.app.findCollectionByNameOrId('monitoramento_os')
   let gravados = 0
-  let erro = ''
   for (let i = 0; i < os.length; i++) {
     const item = os[i]
     try {
@@ -87,10 +134,7 @@ routerAdd('POST', '/backend/v1/monitoramento/sincronizar', (e) => {
     const reg = new Record(col)
     reg.set('tipo', 'monitoramento_resumo')
     reg.set('titulo', 'Monitoramento LATAM — resumo do dia')
-    reg.set(
-      'gatilhos',
-      'monitoramento,ordem de servico,os aberta,corretiva aberta,atencao,urgente,fora do prazo,sla,painel,indicador',
-    )
+    reg.set('gatilhos', 'monitoramento,ordem de servico,os aberta,corretiva aberta')
     reg.set('conteudo', resumo)
     e.app.save(reg)
   } catch (errResumo) {
@@ -101,17 +145,22 @@ routerAdd('POST', '/backend/v1/monitoramento/sincronizar', (e) => {
     ok: true,
     apagados: apagados,
     gravados: gravados,
+    indicadores: indicadoresGravados,
     erro: erro,
     atualizado: atualizado,
   })
 })
 
-/** Conferência do que está carregado (quantas OS, por base). */
+/** Conferência do que está carregado (OS e indicadores). */
 routerAdd('GET', '/backend/v1/monitoramento/status', (e) => {
   const esperado = String($secrets.get('MONITORAMENTO_SYNC_KEY') || '')
   if (String(e.request.header.get('X-Sync-Key') || '') !== esperado) {
     return e.forbiddenError('Não autorizado.')
   }
-  const todos = e.app.findAllRecords('monitoramento_os')
-  return e.json(200, { total: todos.length })
+  const os = e.app.findAllRecords('monitoramento_os')
+  let ind = 0
+  try {
+    ind = e.app.findAllRecords('indicadores_sla').length
+  } catch (err) {}
+  return e.json(200, { total: os.length, indicadores: ind })
 })

@@ -1113,13 +1113,12 @@ routerAdd(
         )
         if (resumoRec.length > 0) {
           let bloco =
-            '\n\n---\nMONITORAMENTO LATAM — ESTADO ATUAL (planilha Base_Monitoramento, ' +
-            'biblioteca Governança LATAM, atualizada pela Wechsel). ' +
-            'Use ESTES números para falar de ordem aberta, prazo, SLA e indicador. ' +
-            'OBRIGATÓRIO: comece a resposta dizendo de quando é o dado e que o quadro pode ter ' +
-            'mudado desde então. NUNCA use "atualmente", "agora" ou "neste momento" para um ' +
-            'número da planilha — diga "na base de <data>". ' +
-            'Não misture com o escopo do contrato — aqui é a OPERAÇÃO do dia.\n\n' +
+            '\n\n---\nMONITORAMENTO LATAM — ESTADO ATUAL (planilhas Base_Corretivas + ' +
+            'Base_Preventivas, biblioteca Governança LATAM). ' +
+            'Números do que está ABERTO hoje; use para falar de ordem, prazo e volume. ' +
+            'OBRIGATÓRIO: comece dizendo de quando é o dado e que o quadro pode ter mudado. ' +
+            'NUNCA use "atualmente", "agora" ou "neste momento" para número de planilha. ' +
+            'Isto é OPERAÇÃO do dia; a regra contratual está no Anexo 02 e na seção 21.\n\n' +
             resumoRec[0].getString('conteudo')
 
           // Recorte por base, quando a pergunta cita uma sigla.
@@ -1222,6 +1221,149 @@ routerAdd(
       }
     } catch (errMon) {
       $app.logger().error('monitoramento: falha', 'erro', String(errMon))
+    }
+
+    // ---- INDICADORES CONTRATUAIS (Anexo 02) ----
+    // Por que existe: o resumo do dia diz QUANTAS ordens estão abertas, não se o
+    // contrato está sendo cumprido. Os indicadores são calculados fora
+    // (scripts/gera_indicadores.py, com as fórmulas do Anexo 02) e gravados na
+    // coleção indicadores_sla. Aqui vão só os NÚMEROS, sem prosa pronta: a
+    // interpretação é do agente, que cruza com a base e o mês pedidos.
+    // O resumo por extenso fica de fora de propósito — antes ele vinha e o
+    // modelo só repetia; agora ele recebe a tabela e precisa analisar.
+    try {
+      const chvInd = String(message || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim()
+
+      const pedeIndicador =
+        /(indicador|indicadores|desempenho|performance|sla|nivel de servico|meta|multa|penaliz|contrato esta|como estamos|resultado|solucao|aging|satisfacao|preventiva|corretiva|prazo|aderencia|cumprimento|atingido|abaixo da meta)/i.test(
+          chvInd + ' ',
+        )
+
+      if (pedeIndicador) {
+        // Os globais e acumulados vêm sempre: são o retrato do contrato.
+        const globais = $app.findRecordsByFilter(
+          'indicadores_sla',
+          'escopo = "global" && periodo = "acumulado"',
+          'indicador',
+          10,
+          0,
+        )
+        if (globais.length > 0) {
+          const linhas = []
+          let dataDado = ''
+          for (let i = 0; i < globais.length; i++) {
+            const r = globais[i]
+            if (!dataDado) dataDado = r.getString('data_dado')
+            linhas.push(
+              '- ' +
+                r.getString('indicador').toUpperCase() +
+                ': ' +
+                r.getFloat('valor').toFixed(2) +
+                '% (meta ' +
+                r.getFloat('meta').toFixed(0) +
+                '%) — ' +
+                r.getInt('numerador') +
+                '/' +
+                r.getInt('denominador') +
+                ' — ' +
+                r.getString('situacao'),
+            )
+          }
+
+          let blocoInd =
+            '\n\n---\nINDICADORES CONTRATUAIS (Anexo 02) — DADOS DE ' +
+            (dataDado || 'data não informada') +
+            '. São o DESEMPENHO acumulado do contrato, diferente do resumo de OS abertas acima. ' +
+            'A tabela abaixo é o insumo; a ANÁLISE é sua (seção 21 do seu prompt):\n' +
+            linhas.join('\n')
+
+          // Recorte por base, quando a pergunta cita uma sigla: todas as bases
+          // vão, porque comparação e ranking são o coração da análise.
+          try {
+            const porBase = $app.findRecordsByFilter(
+              'indicadores_sla',
+              'escopo = "base" && periodo = "acumulado"',
+              'indicador,base',
+              800,
+              0,
+            )
+            if (porBase.length > 0) {
+              // Agrupa por indicador para o modelo ler a série de cada um.
+              const porInd = {}
+              for (let i = 0; i < porBase.length; i++) {
+                const r = porBase[i]
+                const ind = r.getString('indicador')
+                if (!porInd[ind]) porInd[ind] = []
+                porInd[ind].push(
+                  r.getString('base') +
+                    '=' +
+                    r.getFloat('valor').toFixed(1) +
+                    '% (' +
+                    r.getInt('numerador') +
+                    '/' +
+                    r.getInt('denominador') +
+                    ')',
+                )
+              }
+              const chaves = Object.keys(porInd)
+              const partes = []
+              for (let i = 0; i < chaves.length; i++) {
+                partes.push(chaves[i].toUpperCase() + ': ' + porInd[chaves[i]].join(', '))
+              }
+              blocoInd +=
+                '\n\nPOR BASE (acumulado, entre parênteses numerador/denominador — use para ranquear ' +
+                'e para separar problema sistêmico de caso isolado):\n' +
+                partes.join('\n')
+            }
+          } catch (errBaseInd) {}
+
+          // Série mensal dos globais: é o que mostra tendência.
+          try {
+            const porMes = $app.findRecordsByFilter(
+              'indicadores_sla',
+              'escopo = "global" && periodo != "acumulado"',
+              'indicador,periodo',
+              200,
+              0,
+            )
+            if (porMes.length > 0) {
+              const porInd = {}
+              for (let i = 0; i < porMes.length; i++) {
+                const r = porMes[i]
+                const ind = r.getString('indicador')
+                if (!porInd[ind]) porInd[ind] = []
+                porInd[ind].push(
+                  r.getString('periodo') + '=' + r.getFloat('valor').toFixed(1) + '%',
+                )
+              }
+              const chaves = Object.keys(porInd)
+              const partes = []
+              for (let i = 0; i < chaves.length; i++) {
+                partes.push(chaves[i].toUpperCase() + ': ' + porInd[chaves[i]].join(', '))
+              }
+              blocoInd +=
+                '\n\nPOR MÊS (global — use para tendência e para saber se está melhorando ou piorando):\n' +
+                partes.join('\n')
+            }
+          } catch (errMesInd) {}
+
+          blocoInd +=
+            '\n\nCOMO USAR: calcule a consequência (quantas OS faltam para a meta, em que faixa da tabela 3.5 ' +
+            'o índice cai, quantos meses consecutivos abaixo), ranqueie as bases que puxam o resultado e ' +
+            'diga o que fazer. Não repita só o percentual. Valor em reais continua proibido (seção 11.1); ' +
+            'percentual de multa pode ser informado (11.2).' +
+            '\n\nFIM DOS INDICADORES CONTRATUAIS.'
+
+          perguntaEnviada = perguntaEnviada + blocoInd
+        }
+      }
+    } catch (errIndicadores) {
+      $app.logger().error('indicadores: falha', 'erro', String(errIndicadores))
     }
 
     // ---- DOCUMENTOS NA MEMÓRIA (manifesto) ----
