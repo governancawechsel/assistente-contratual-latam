@@ -149,7 +149,7 @@ export function ChatInput({
       <div className="flex items-center justify-between gap-2 px-4 pb-4">
         <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.16em] text-[#14CDD7]/70">
           <BookOpen className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Contrato + anexos</span>
+          <span className="hidden sm:inline">Contrato e monitoramento</span>
         </div>
 
         <div className="flex items-center gap-1 sm:gap-2">

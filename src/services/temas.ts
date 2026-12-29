@@ -26,6 +26,11 @@ export const TEMAS_SUGERIDOS = [
     orientacao:
       'Como funcionam o PMOC e as rondas: periodicidades e o que é verificado em cada uma?',
   },
+  {
+    titulo: 'Desempenho do contrato',
+    orientacao:
+      'Como estão os indicadores do contrato hoje — o que está dentro da meta e o que precisa de atenção?',
+  },
 ]
 
 export async function listTemas(userId: string): Promise<Tema[]> {

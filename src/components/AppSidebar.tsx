@@ -364,8 +364,8 @@ export function AppSidebar() {
             Base normativa
           </h4>
           <p className="text-xs text-white/55 leading-relaxed">
-            Respostas fundamentadas no contrato assinado e anexos, com separação entre contrato,
-            norma oficial e interpretação técnica.
+            Contrato, anexos, procedimentos operacionais, cadastro de bases e organograma do
+            contrato — num só lugar.
           </p>
         </div>
 
