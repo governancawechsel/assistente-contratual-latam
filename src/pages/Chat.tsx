@@ -24,6 +24,9 @@ import { stripCitations } from '@/lib/citations'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
 
+/** Folga entre a pergunta e o topo da área de rolagem. */
+const TOPO = 8
+
 export default function Chat() {
   // A rota é /chat/:id — o parâmetro é "id", não "conversationId".
   const { id: conversationId } = useParams<{ id: string }>()
@@ -64,13 +67,10 @@ export default function Chat() {
   /**
    * Rolagem ancorada na pergunta.
    *
-   * Antes a tela rolava sempre até o fim: ao enviar, a pergunta já nascia
-   * cortada acima do campo de texto. Agora, ao enviar (ou editar) um prompt, a
-   * pergunta sobe para o topo da área visível e a resposta cresce abaixo dela.
-   *
-   * `ancorarPerguntaRef` diz qual comportamento vale agora; `conversaAncoradaRef`
-   * guarda em qual conversa a âncora foi pedida, para o carregamento seguinte
-   * (inclusive o que acontece ao sair de /chat/nova para /chat/:id) não
+   * Ao enviar (ou editar) um prompt, a pergunta sobe para o topo da área
+   * visível e a resposta cresce abaixo dela. `ancorarPerguntaRef` diz qual
+   * comportamento vale agora; `conversaAncoradaRef` guarda em qual conversa a
+   * âncora foi pedida, para a navegação de /chat/nova para /chat/:id não
    * desfazer a âncora — e para abrir uma conversa antiga indo direto ao fim.
    */
   const ancorarPerguntaRef = useRef(false)
@@ -78,16 +78,37 @@ export default function Chat() {
   const alinhamentoPendenteRef = useRef(false)
 
   /**
-   * Altura do espaço extra no fim da conversa.
+   * Espaço extra no fim da conversa.
    *
-   * Sem ele, a última pergunta não alcança o topo quando a resposta é curta:
-   * não existe conteúdo suficiente abaixo para rolar. O espaço é a altura da
-   * área visível, o que sempre basta — e só existe enquanto a âncora está
-   * ativa, para não deixar um vazio no fim das conversas abertas pelo histórico.
+   * A âncora precisa de conteúdo abaixo da pergunta para poder subi-la ao
+   * topo. Quando a resposta é curta não existe esse conteúdo, e a pergunta não
+   * sobe. A solução é um espaçador — mas ele tem de ser do tamanho EXATO que
+   * falta, não da tela inteira: o valor fixo (altura da área visível) deixava
+   * centenas de pixels de vazio no fim de toda resposta, com uma barra de
+   * rolagem para o nada. Aqui ele é a diferença entre o que a área visível
+   * precisa e o que o conteúdo já oferece abaixo da pergunta.
    */
   const [espacoFinal, setEspacoFinal] = useState(0)
 
   const isNew = !conversationId || conversationId === 'nova'
+
+  /** Mede quanto falta, em pixels, para a última pergunta alcançar o topo. */
+  const calcularEspaco = useCallback((): number => {
+    const container = scrollRef.current
+    if (!container) return 0
+    if (!ancorarPerguntaRef.current) return 0
+    const perguntas = container.querySelectorAll<HTMLElement>('[data-role="user"]')
+    const ultima = perguntas[perguntas.length - 1]
+    if (!ultima) return 0
+    // Posição do topo da pergunta dentro do scroll.
+    const topoContainer = container.getBoundingClientRect().top
+    const topoPergunta = ultima.getBoundingClientRect().top
+    const alvoNoScroll = topoPergunta - topoContainer + container.scrollTop - TOPO
+    // Tudo o que já existe abaixo do topo da pergunta (inclui o pb do container).
+    const abaixo = container.scrollHeight - alvoNoScroll
+    const falta = container.clientHeight - abaixo
+    return falta > 0 ? Math.ceil(falta) : 0
+  }, [])
 
   /** Alinha o topo da última pergunta ao topo da área de rolagem. */
   const alinharPergunta = useCallback(() => {
@@ -98,7 +119,7 @@ export default function Chat() {
     if (!ultima) return
     const topoContainer = container.getBoundingClientRect().top
     const topoPergunta = ultima.getBoundingClientRect().top
-    const destino = topoPergunta - topoContainer + container.scrollTop - 8
+    const destino = topoPergunta - topoContainer + container.scrollTop - TOPO
     // Sem animação: o conteúdo muda durante o stream e a animação derivava.
     container.scrollTop = Math.max(0, destino)
   }, [])
@@ -156,10 +177,15 @@ export default function Chat() {
   /**
    * Posiciona a rolagem depois de cada render.
    *
-   * - Ancorado na pergunta: alinha a última pergunta ao topo quando há um
-   *   alinhamento pedido (envio, fim da resposta, carga da conversa). Não
-   *   reage ao texto do stream, senão a tela puxaria o conteúdo a cada pedaço.
+   * - Ancorado na pergunta: calcula o espaçador exato e, quando há um
+   *   alinhamento pedido (envio, fim da resposta, carga da conversa), sobe a
+   *   pergunta ao topo. Não reage ao texto do stream, senão a tela puxaria o
+   *   conteúdo a cada pedaço.
    * - Sem âncora: vai para o fim, como ao retomar um histórico.
+   *
+   * A ordem importa: primeiro o espaço, depois o alinhamento — se o espaço
+   * ainda não estiver aplicado, a pergunta não alcança o topo e a rolagem para
+   * no limite.
    */
   useLayoutEffect(() => {
     const container = scrollRef.current
@@ -170,17 +196,42 @@ export default function Chat() {
       return
     }
 
-    // Garante espaço suficiente abaixo da pergunta para ela alcançar o topo.
-    const alturaNecessaria = container.clientHeight
-    if (espacoFinal < alturaNecessaria) {
-      setEspacoFinal(alturaNecessaria)
+    // Sem o espaçador correto, calcula antes de alinhar.
+    const necessario = calcularEspaco()
+    if (necessario !== espacoFinal) {
+      setEspacoFinal(necessario)
       return // o próximo render já terá o espaço e fará o alinhamento
     }
 
     if (!alinhamentoPendenteRef.current) return
     alinharPergunta()
     alinhamentoPendenteRef.current = false
-  }, [messages, streamText, streaming, loading, espacoFinal, alinharPergunta])
+  }, [messages, streamText, streaming, loading, espacoFinal, alinharPergunta, calcularEspaco])
+
+  // Recalcula o espaçador quando a área muda de tamanho (janela, teclado,
+  // painel lateral): sem isso, girar o celular ou redimensionar deixava um
+  // vazio do tamanho antigo.
+  useEffect(() => {
+    const container = scrollRef.current
+    if (!container || !ancorarPerguntaRef.current) return
+    let raf = 0
+    const aoRedimensionar = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        const necessario = calcularEspaco()
+        if (necessario !== espacoFinal) {
+          setEspacoFinal(necessario)
+          alinhamentoPendenteRef.current = true
+        }
+      })
+    }
+    const observador = new ResizeObserver(aoRedimensionar)
+    observador.observe(container)
+    return () => {
+      cancelAnimationFrame(raf)
+      observador.disconnect()
+    }
+  }, [calcularEspaco, espacoFinal])
 
   // Anexos escolhidos na página inicial chegam por ?anexos=id,id (a conversa
   // ainda não existia lá). Aqui eles voltam para o campo, prontos para enviar.
@@ -525,7 +576,9 @@ export default function Chat() {
             />
           )}
 
-          {/* Espaço que permite à última pergunta alcançar o topo da área. */}
+          {/* Espaço EXATO que falta para a última pergunta alcançar o topo.
+              Calculado, não fixo: o valor fixo deixava vazio no fim da
+              resposta e uma barra de rolagem para o nada. */}
           {espacoFinal > 0 && <div aria-hidden="true" style={{ height: espacoFinal }} />}
         </div>
       </div>
