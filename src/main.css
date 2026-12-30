@@ -166,16 +166,18 @@
       will-change: transform;
     }
 
-    /* Halo: respira em opacidade e escala, bem devagar. */
+    /* Halo: só respira (opacidade e escala). SEM translate: o disco é
+       posicionado por `inset-0`, então qualquer translate o deslocaria — foi
+       assim que o boneco saiu do centro numa versão anterior. */
     @keyframes liminha-halo {
       0%,
       100% {
-        opacity: 0.3;
-        transform: scale(0.9);
+        opacity: 0.35;
+        transform: scale(0.94);
       }
       50% {
-        opacity: 0.6;
-        transform: scale(1.05);
+        opacity: 0.65;
+        transform: scale(1.04);
       }
     }
 

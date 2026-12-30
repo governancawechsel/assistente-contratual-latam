@@ -8,37 +8,40 @@ import { cn } from '@/lib/utils'
  * ATENÇÃO AOS DOIS NOMES: o AGENTE é o **ACL**; o BONECO é o **Liminha**.
  * O `alt` e o `title` falam do Liminha — nunca escreva "ACL" neles.
  *
- * CÍRCULO DE FUNDO (30/12, pedido do dono)
- * O boneco vive dentro de um **disco de 104 px**. Motivos:
- *   · dá a ele um "assento" visual — antes flutuava solto sobre o azul e
- *     parecia colado por acidente ao lado do texto;
- *   · cria contraste local: rosto claro e camisa escura ficam legíveis tanto
- *     sobre o fundo quanto sobre respostas com tabela;
- *   · amarra o boneco à identidade da marca, sem inventar cor nova.
+ * CÍRCULO DE FUNDO
+ * O boneco vive dentro de um disco de 92 px, com degradê azul da marca e anel
+ * ciano fino. O disco dá a ele um "assento" visual e garante contraste do rosto
+ * claro e da camisa escura contra o fundo da página.
  *
- * PROPORÇÃO — O ERRO DAS DUAS PRIMEIRAS TENTATIVAS
- *   · 1ª: disco a 25–45% de opacidade. Sobre o fundo #022955 dava ~(3,45,88),
- *     quase igual ao fundo. Existia no DOM, invisível na tela.
- *   · 2ª: disco de 80 px com o boneco de 64x68 ocupando quase tudo. O disco
- *     aparecia, mas só como uma fatia fina em volta — lia como um anel, não
- *     como um círculo de fundo.
+ * A "MANCHA ESCURA" — CAUSA E CORREÇÃO (30/12)
+ * A mancha atrás do boneco **não estava na imagem**: era um `box-shadow` escuro
+ * (`rgba(2,25,54,0.55)`, 24 px de raio) que eu havia aplicado no disco para
+ * "separar do fundo". Sobre o azul do site ele lia como um borrão sujo em volta
+ * do círculo, e o dono pediu para remover.
  *
- * Nesta versão a proporção é **88 px de disco para 56 px de boneco**: sobra
- * ~16 px de disco em cada lado, o que faz o círculo ser lido como círculo. O
- * boneco fica apoiado na base (não centralizado), porque um personagem em pé
- * dentro de um círculo precisa "pisar" nele para parecer natural.
+ * A correção é não usar sombra escura nenhuma. A separação do disco vem do
+ * próprio anel ciano de 1 px, que já dá o contorno necessário. Um brilho claro
+ * muito suave (ciano a 6%, 18 px) opcionalmente ajuda em telas escuras, mas
+ * **nenhuma sombra preta** — foi ela que virou mancha.
  *
- * CONTRASTE: o disco é sólido, gradiente #145C9E (topo) → #0B3A6B (base), com
- * anel ciano de 1,5 px a 55%. Medido no navegador: ~(18,88,153) no interior
- * contra (2,41,85) do fundo — ~70 pontos de diferença, visível sem gritar.
- * Sombra externa suave de 24 px separa o disco da página.
+ * CENTRALIZAÇÃO
+ * Antes o boneco era posicionado por `absolute bottom-[3px] left-1/2` e ajustes
+ * de translate. Qualquer `transform` vindo das animações (balanço, pop) apagava
+ * esse translate e jogava o boneco para fora do centro — era o desalinhamento
+ * que o dono viu.
  *
- * TAMANHO DO BONECO: 56 px de largura (reduzido de 68 px, pedido do dono). A
- * arte nativa é 92x98, então o navegador REDUZ — rosto, óculos e barba ficam
- * nítidos em tela retina. Menor que ~52 px vira mancha.
+ * Agora o posicionamento é por **flex**: o disco é um `flex items-center
+ * justify-center` e a imagem é o item, sem `absolute` e sem translate. Assim o
+ * centro é resolvido pelo layout, e as animações podem mexer no `transform` à
+ * vontade (elas giram e escalam em torno do próprio centro da imagem) sem
+ * deslocar nada. `transform-origin` fica no centro.
+ *
+ * TAMANHO DO BONECO: 60 px de largura. A arte nativa é 92x98, então o navegador
+ * REDUZ — rosto, óculos e barba ficam nítidos em tela retina. Menor que ~52 px
+ * vira mancha; maior que ~72 px começa a competir com o texto da resposta.
  *
  * ANIMAÇÕES POR ESTADO:
- *   · pensando  → o disco pulsa devagar e o boneco balança de leve, como quem
+ *   · pensando  → balanço leve + halo ciano respirando devagar, como quem
  *                 ajusta o óculos e pensa. É o estado enquanto o agente escreve.
  *   · notebook  → parado. Primeira resposta da conversa: acabou de digitar.
  *   · joinha    → um "pop" único de 620 ms ao chegar, depois parado.
@@ -54,11 +57,11 @@ interface LiminhaAvatarProps {
   className?: string
 }
 
-/** Diâmetro do disco de fundo, em px. Ver PROPORÇÃO acima. */
-const DISCO = 88
+/** Diâmetro do disco de fundo, em px. */
+const DISCO = 92
 
 /** Largura do boneco, em px. Ver TAMANHO DO BONECO acima. */
-const LARGURA = 56
+const LARGURA = 60
 
 const TITULOS: Record<EstadoLiminha, string> = {
   pensando: `${MASCOT_NAME} está pensando…`,
@@ -71,27 +74,30 @@ export function LiminhaAvatar({ estado, className }: LiminhaAvatarProps) {
 
   return (
     <div
-      className={cn('relative mt-0.5 shrink-0 select-none', className)}
+      // `flex items-center justify-center`: o centro do boneco é resolvido pelo
+      // layout, não por translate. Ver CENTRALIZAÇÃO no comentário acima.
+      className={cn(
+        'relative mt-0.5 flex shrink-0 select-none items-center justify-center',
+        className,
+      )}
       style={{ width: DISCO, height: DISCO }}
       title={TITULOS[estado]}
     >
       {/* O disco. `aria-hidden` porque é decoração — quem usa leitor de tela
           recebe só o alt da imagem.
-          Não baixe a opacidade daqui sem medir de novo contra o fundo: foi
-          exatamente isso que deixou o disco invisível na primeira versão. */}
+          SEM sombra escura: ver "A MANCHA ESCURA" acima. O contorno é o anel. */}
       <span
         aria-hidden="true"
         className={cn(
           'pointer-events-none absolute inset-0 rounded-full',
           'bg-gradient-to-b from-[#145C9E] to-[#0B3A6B]',
-          'ring-[1.5px] ring-inset ring-[#14CDD7]/55',
-          'shadow-[0_2px_24px_rgba(2,25,54,0.55)]',
+          'ring-1 ring-inset ring-[#14CDD7]/45',
           pensando && 'liminha-halo',
         )}
       />
 
-      {/* O boneco, apoiado na base do disco (não centralizado): personagem em pé
-          "pisa" no círculo, é o que parece natural. */}
+      {/* O boneco, centralizado pelo flex. As animações mexem no `transform`,
+          que aqui é seguro: não há translate de posicionamento para apagar. */}
       <img
         src={liminhaAvatar}
         alt={liminhaAvatarAlt}
@@ -101,10 +107,7 @@ export function LiminhaAvatar({ estado, className }: LiminhaAvatarProps) {
         decoding="async"
         draggable={false}
         className={cn(
-          // Centro horizontal por `inset-x-0 mx-auto` (não por translate): as
-          // animações usam `transform`, que apagaria um translate-x e jogaria a
-          // foto para fora do centro.
-          'absolute bottom-[3px] inset-x-0 mx-auto h-auto',
+          'relative block h-auto',
           pensando && 'liminha-think',
           estado === 'joinha' && 'liminha-pop',
         )}
