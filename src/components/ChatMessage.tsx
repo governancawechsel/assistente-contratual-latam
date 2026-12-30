@@ -62,7 +62,10 @@ export function ChatMessage({
       <div
         className={cn(
           'flex min-w-0 flex-col gap-2',
-          isUser ? 'max-w-[85%] items-end md:max-w-[75%]' : 'max-w-[calc(100%-3rem)] items-start',
+          // Largura reservada ao texto: o disco do Liminha ocupa 80 px (5rem)
+          // e o `gap-4` do flex mais 16 px (1rem). Sem descontar os dois, em
+          // tela estreita o texto passa por baixo do disco.
+          isUser ? 'max-w-[85%] items-end md:max-w-[75%]' : 'max-w-[calc(100%-6rem)] items-start',
         )}
       >
         {lista.length > 0 && (
