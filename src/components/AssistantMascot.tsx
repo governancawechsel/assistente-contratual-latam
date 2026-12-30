@@ -24,6 +24,10 @@ import { cn } from '@/lib/utils'
  *      src/lib/liminha.ts). Antes vinha um retângulo azul embutido que brigava
  *      com o gradiente do site; agora o boneco assenta em qualquer fundo.
  *
+ * POSIÇÃO: `bottom` deixou de ser 12 px e passou a 28/32 px porque o selo
+ * "Criado com o Skip" ocupa os últimos ~20 px do canto direito em todas as telas
+ * — com 12 px o boneco encostava nele.
+ *
  * DICAS: o Liminha diz quem é e depois reveza dicas do que o agente responde —
  * é o onboarding do produto, feito no canto da tela. Uma por vez, com calma.
  * Clicar no boneco abre/fecha o balão; o X esconde o Liminha até recarregar.
@@ -70,12 +74,12 @@ export function AssistantMascot() {
   if (!open) return null
 
   return (
-    <div className="group pointer-events-none fixed bottom-3 right-3 z-40 sm:bottom-4 sm:right-4">
+    <div className="group pointer-events-none fixed bottom-7 right-3 z-40 sm:bottom-8 sm:right-4">
       <div className="relative flex items-end gap-2">
         {/* Balão — à esquerda do boneco, que encosta na borda direita */}
         <div
           className={cn(
-            'pointer-events-auto mb-6 max-w-[208px] rounded-xl rounded-br-sm border border-white/10 bg-[#03102b]/90 px-3 py-2 text-[11px] leading-snug text-white/80 shadow-lg shadow-black/25 backdrop-blur-sm transition-opacity duration-500',
+            'pointer-events-auto mb-5 max-w-[208px] rounded-xl rounded-br-sm border border-white/10 bg-[#03102b]/90 px-3 py-2 text-[11px] leading-snug text-white/80 shadow-lg shadow-black/25 backdrop-blur-sm transition-opacity duration-500',
             visivel ? 'opacity-100' : 'opacity-0',
           )}
           role="status"
