@@ -28,12 +28,12 @@ export function AssistantMascot() {
   if (!open) return null
 
   return (
-    <div className="pointer-events-none fixed bottom-4 right-3 z-50 sm:bottom-6 sm:right-5">
-      <div className="group relative flex flex-row-reverse items-end gap-2">
-        {/* Balão — à esquerda do bonequinho, já que ele fica na borda direita */}
+    <div className="pointer-events-none fixed bottom-4 right-3 z-40 sm:bottom-6 sm:right-5">
+      <div className="group relative flex items-end gap-2">
+        {/* Balão — fica à esquerda do bonequinho, já que ele encosta na borda direita */}
         <div
           className={cn(
-            'pointer-events-auto mb-9 max-w-[186px] rounded-2xl rounded-br-sm border border-[#14CDD7]/25 bg-[#073A79]/90 px-3.5 py-2.5 text-xs leading-snug text-white/85 shadow-xl shadow-black/40 backdrop-blur-md transition-all duration-500',
+            'pointer-events-auto mb-10 max-w-[176px] rounded-2xl rounded-br-sm border border-[#14CDD7]/25 bg-[#073A79]/95 px-3.5 py-2.5 text-xs leading-snug text-white/85 shadow-xl shadow-black/40 backdrop-blur-md transition-all duration-500',
             hint ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0',
           )}
         >
@@ -69,7 +69,7 @@ export function AssistantMascot() {
           type="button"
           onClick={() => setOpen(false)}
           aria-label="Ocultar bonequinho"
-          className="pointer-events-auto absolute -left-1 -top-1 grid h-6 w-6 place-items-center rounded-full border border-white/15 bg-[#001336]/80 text-white/50 opacity-0 backdrop-blur transition-opacity hover:text-white group-hover:opacity-100 focus-visible:opacity-100"
+          className="pointer-events-auto absolute right-0 -top-2 grid h-6 w-6 place-items-center rounded-full border border-white/15 bg-[#001336]/80 text-white/50 opacity-0 backdrop-blur transition-opacity hover:text-white group-hover:opacity-100 focus-visible:opacity-100"
         >
           <X className="w-3 h-3" />
         </button>
