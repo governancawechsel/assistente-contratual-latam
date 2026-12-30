@@ -1,11 +1,14 @@
 import { Link } from 'react-router-dom'
 import { WechselLogo } from '@/components/WechselLogo'
-import { AssistantMascot } from '@/components/AssistantMascot'
 import { AGENT_NAME, AGENT_TAGLINE } from '@/lib/agentIdentity'
 
 /**
  * Moldura visual compartilhada por Login, Cadastro e Recuperação de senha.
  * Fundo #001336 com halos nas cores da marca (ciano, violeta, limão).
+ *
+ * O Liminha saiu daqui em 30/12: ele deixou de ser popup de canto e passou a
+ * viver dentro do chat, ao lado das respostas (ver LiminhaAvatar). Nas telas de
+ * autenticação ele não aparece — quem ainda não entrou não está conversando.
  */
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
@@ -44,8 +47,6 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       <footer className="relative z-10 py-6 text-center text-xs text-white/25">
         © {new Date().getFullYear()} Wechsel · soluções integradas
       </footer>
-
-      <AssistantMascot />
     </div>
   )
 }

@@ -2,8 +2,16 @@ import { Outlet } from 'react-router-dom'
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
 import { AppSidebar } from '@/components/AppSidebar'
 import { Header } from '@/components/Header'
-import { AssistantMascot } from '@/components/AssistantMascot'
 
+/**
+ * Moldura das telas internas.
+ *
+ * O Liminha NÃO fica mais fixo aqui (30/12): ele era um popup no canto inferior
+ * direito com balão de dicas, e o dono trocou o plano — o boneco agora aparece
+ * dentro do chat, à esquerda das respostas, com pose de pensando/joinha (ver
+ * `src/components/LiminhaAvatar.tsx`). Por isso o `<AssistantMascot />` saiu
+ * desta moldura.
+ */
 export default function Layout() {
   return (
     <div className="min-h-screen bg-[#001336] text-foreground font-sans relative selection:bg-[#14CDD7]/30 overflow-hidden">
@@ -32,7 +40,6 @@ export default function Layout() {
             <Outlet />
           </main>
         </SidebarInset>
-        <AssistantMascot />
       </SidebarProvider>
     </div>
   )

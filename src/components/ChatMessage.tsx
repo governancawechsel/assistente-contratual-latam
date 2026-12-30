@@ -1,6 +1,6 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { WechselMark } from '@/components/WechselLogo'
 import { MarkdownContent } from '@/components/MarkdownContent'
+import { LiminhaAvatar, type EstadoLiminha } from '@/components/LiminhaAvatar'
 import { useAuth } from '@/hooks/use-auth'
 import { getUserInitials } from '@/lib/auth-service'
 import { formatarTamanho, type Attachment } from '@/services/attachments'
@@ -22,6 +22,12 @@ interface ChatMessageProps {
    * a rolagem nele — é assim que a mensagem recém-enviada sobe para o topo.
    */
   anchor?: string
+  /**
+   * Estado do Liminha nesta resposta. Vem da página de chat, que é quem sabe se
+   * o stream ainda está aberto: 'pensando' enquanto o agente processa e
+   * 'joinha' quando a resposta chegou. Só vale para mensagens do assistente.
+   */
+  estadoLiminha?: EstadoLiminha
 }
 
 export function ChatMessage({
@@ -32,6 +38,7 @@ export function ChatMessage({
   actions,
   anexos,
   anchor,
+  estadoLiminha = 'joinha',
 }: ChatMessageProps) {
   const { user } = useAuth()
   const isUser = role === 'user'
@@ -47,13 +54,10 @@ export function ChatMessage({
         className,
       )}
     >
-      {!isUser && (
-        <div className="flex-shrink-0 mt-1">
-          <div className="w-8 h-8 rounded-lg bg-[#073A79]/40 border border-[#14CDD7]/20 flex items-center justify-center">
-            <WechselMark className="w-5 h-5" strokeWidth={22} />
-          </div>
-        </div>
-      )}
+      {/* Quem responde é o Liminha: o boneco fica à esquerda da resposta, no
+          lugar da antiga marca Wechsel. Antes era o mark da empresa, que não
+          dizia nada sobre "quem" estava falando. */}
+      {!isUser && <LiminhaAvatar estado={streaming ? 'pensando' : estadoLiminha} />}
 
       <div
         className={cn(
