@@ -1,23 +1,24 @@
 /// <reference path="../pb_data/types.d.ts" />
 /**
- * KEEP-ALIVE do stream do agente — sem depender do $response.stream.
+ * KEEP-ALIVE do stream do agente.
  *
- * O PROBLEMA (30/12): a tela ficava azul e vazia ao enviar a consulta. Medido:
- * o modelo leva de 4s a 39s para emitir o PRIMEIRO token (depende da pergunta),
- * e o proxy corta a conexão em ~15s sem tráfego. O navegador recebia
- * "TypeError: Failed to read response body" e a resposta se perdia.
+ * O PROBLEMA (30/12): a tela ficava azul e vazia ao enviar a consulta. Medido em
+ * produção: o modelo leva de 4s a 39s para emitir o PRIMEIRO token, dependendo
+ * da pergunta, e o proxy corta a conexão em ~15s sem tráfego. O navegador
+ * recebia "TypeError: Failed to read response body" e a resposta se perdia.
  *
  * O QUE NÃO FUNCIONOU: escrever um comentário SSE com $response.write +
- * $response.flush antes de chamar $response.stream(e, iter). O fetch devolvia
- * 200, mas `await res.text()` falhava — a escrita manual antes do stream
- * deixa o corpo num estado que o PocketBase não fecha direito.
+ * $response.flush ANTES de chamar $response.stream(e, iter). O fetch devolvia
+ * 200, mas `await res.text()` falhava — dois donos do mesmo corpo de resposta.
  *
- * A SOLUÇÃO: conduzir o iterador do agente À MÃO, dentro de um laço, e escrever
- * cada evento com $response.write + $response.flush. Assim o primeiro byte sai
- * imediatamente (um comentário SSE que o cliente ignora), a conexão nunca fica
- * 15s muda, e não há dois donos do mesmo corpo de resposta.
+ * A SOLUÇÃO: conduzir o iterador do agente À MÃO, num laço, escrevendo e
+ * flushando cada pedaço. O primeiro byte sai imediatamente (comentário SSE, que
+ * o cliente ignora) e a conexão nunca fica muda enquanto o modelo pensa.
  *
- * SSE: linhas iniciadas por ':' são comentário e não chegam ao cliente.
+ * IMPORTANTE SOBRE OS BYTES: o iterador do runtime entrega `Uint8Array`, não
+ * texto. Escrever `JSON.stringify(bytes)` produzia `{"0":101,"1":118,...}` e o
+ * navegador exibia lixo em vez da resposta. `$response.write` aceita
+ * `Uint8Array` diretamente — então passamos o pedaço como veio, sem converter.
  */
 routerAdd(
   'POST',
@@ -42,8 +43,8 @@ routerAdd(
     e.response.header().set('Cache-Control', 'no-cache')
     e.response.header().set('X-Conversation-Id', conv.id)
 
-    // 1) Primeiro byte IMEDIATO: comentário SSE (ignorado pelo cliente).
-    //    A partir daqui a conexão tem tráfego e o proxy para de contar o tempo.
+    // Primeiro byte IMEDIATO: comentário SSE, ignorado pelo cliente. A partir
+    // daqui o proxy vê tráfego e para de contar o tempo de silêncio.
     $response.write(e, ': aberto\n\n')
     $response.flush(e)
 
@@ -61,8 +62,8 @@ routerAdd(
       return
     }
 
-    // 2) Conduz o iterador à mão: cada evento é escrito e flushado na hora.
-    //    Nenhum bloqueio longo sem bytes — o modelo pode pensar o quanto for.
+    // Conduz o iterador à mão. Cada pedaço é escrito como veio (bytes ou texto)
+    // e flushado na hora — nenhum bloqueio longo sem bytes na conexão.
     for (let passo = 0; passo < 100000; passo++) {
       let item
       try {
@@ -72,20 +73,17 @@ routerAdd(
       }
       if (!item || item.done) break
       const v = item.value
-      let texto = ''
-      if (typeof v === 'string') texto = v
-      else if (v && typeof v === 'object') {
-        // O iterador do runtime entrega o próprio frame SSE pronto; se vier
-        // como objeto, serializamos no formato esperado pelo cliente.
-        if (typeof v.content === 'string') {
-          texto = 'event: chunk\ndata: ' + JSON.stringify({ content: v.content }) + '\n\n'
+      if (v === null || v === undefined) continue
+      try {
+        // Uint8Array (o caso normal): repassa os bytes crus, sem decodificar.
+        if (typeof v === 'object' && typeof v.length === 'number' && typeof v !== 'string') {
+          $response.write(e, v)
         } else {
-          texto = 'data: ' + JSON.stringify(v) + '\n\n'
+          $response.write(e, String(v))
         }
-      }
-      if (texto) {
-        $response.write(e, texto)
         $response.flush(e)
+      } catch (errWrite) {
+        break
       }
     }
 

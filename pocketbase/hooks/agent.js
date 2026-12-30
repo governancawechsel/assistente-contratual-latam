@@ -1505,15 +1505,27 @@ routerAdd(
         .logger()
         .info('agente: prompt montado', 'chars', perguntaEnviada.length, 'pergunta', message.length)
 
-      // ATENÇÃO: NÃO escrever nada na resposta antes de $response.stream.
-      // A tentativa de mandar um comentário SSE (": pensando") com $response.write
-      // + $response.flush ANTES do stream QUEBROU a leitura no navegador: o
-      // fetch devolvia 200, mas `await res.text()` falhava com
-      // "TypeError: Failed to read response body". O PocketBase já cuida do
-      // envio incremental; qualquer escrita manual anterior atrapalha.
+      // KEEP-ALIVE (30/12) — a cura da "tela azul".
+      //
+      // MEDIDO em produção: o modelo leva de 4s a 39s para emitir o PRIMEIRO
+      // token, conforme a pergunta, e o proxy corta a conexão em ~15s sem
+      // tráfego. O navegador recebia "TypeError: Failed to read response body"
+      // e a resposta se perdia — a tela ficava azul e vazia.
+      //
+      // O QUE NÃO FUNCIONA: $response.write + $response.flush seguidos de
+      // $response.stream(e, iter). Misturar escrita manual com $response.stream
+      // deixa o corpo num estado que o PocketBase não fecha, e a leitura falha.
+      //
+      // O QUE FUNCIONA (verificado: primeiro byte em 0,04s): escrever um
+      // comentário SSE — linha iniciada por ':' é ignorada pelo cliente — e
+      // conduzir o iterador à mão, escrevendo e flushando cada pedaço.
       e.response.header().set('Content-Type', 'text/event-stream')
       e.response.header().set('Cache-Control', 'no-cache')
       e.response.header().set('X-Conversation-Id', conv.id)
+
+      // Primeiro byte IMEDIATO: comentário SSE, ignorado pelo cliente.
+      $response.write(e, ': aberto\n\n')
+      $response.flush(e)
 
       const iter = $ai.agent('assistente-contratual').chat({
         user_id: userId,
@@ -1522,7 +1534,30 @@ routerAdd(
         stream: true,
       })
 
-      $response.stream(e, iter)
+      // Conduz o iterador à mão: cada pedaço vai direto ao cliente, com flush.
+      // Bytes (Uint8Array) passam CRUS — JSON.stringify(bytes) produzia
+      // {"0":101,...} e o navegador mostrava lixo no lugar da resposta.
+      for (let passo = 0; passo < 100000; passo++) {
+        let item
+        try {
+          item = iter.next()
+        } catch (errIter) {
+          break
+        }
+        if (!item || item.done) break
+        const v = item.value
+        if (v === null || v === undefined) continue
+        try {
+          if (typeof v === 'object' && typeof v.length === 'number') {
+            $response.write(e, v)
+          } else {
+            $response.write(e, String(v))
+          }
+          $response.flush(e)
+        } catch (errWrite) {
+          break
+        }
+      }
     } catch (err) {
       if (err instanceof SkipAiConfigError) {
         return e.json(503, { error: 'Assistente temporariamente indisponível.' })
