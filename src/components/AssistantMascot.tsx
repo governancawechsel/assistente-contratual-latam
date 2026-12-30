@@ -60,7 +60,8 @@ export function AssistantMascot() {
             height={260}
             loading="eager"
             decoding="async"
-            className="h-[132px] w-auto select-none drop-shadow-[0_12px_26px_rgba(0,0,0,0.6)] sm:h-[152px]"
+            className="select-none drop-shadow-[0_12px_26px_rgba(0,0,0,0.6)]"
+            style={{ height: '150px', width: 'auto' }}
             draggable={false}
           />
         </button>
