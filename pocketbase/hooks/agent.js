@@ -511,18 +511,10 @@ routerAdd(
             return saida.slice(0, 3)
           }
 
-          let imagens = buscarImagens(palavras.join(' '), palavras)
-
-          // Segunda (e última) tentativa: o equivalente em inglês do tema.
-          if (imagens.length === 0) {
-            for (const pt in EQUIV) {
-              if (imagens.length > 0) break
-              if (chv.indexOf(pt) >= 0) {
-                const palavrasEn = EQUIV[pt].split(' ')
-                imagens = buscarImagens(EQUIV[pt], palavrasEn)
-              }
-            }
-          }
+          // Segunda tentativa em inglês REMOVIDA (30/12): dobrava o tempo da
+          // busca de imagens sem ganho — o casamento é no título e o acervo
+          // responde bem à palavra em português. Uma chamada só, com timeout 6s.
+          const imagens = buscarImagens(palavras.join(' '), palavras)
 
           if (imagens.length > 0) {
             const linhas = []
