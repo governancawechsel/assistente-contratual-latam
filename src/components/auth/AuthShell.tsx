@@ -1,34 +1,26 @@
 import { Link } from 'react-router-dom'
 import { WechselLogo } from '@/components/WechselLogo'
-import { AGENT_NAME, AGENT_TAGLINE, MASCOT_NAME } from '@/lib/agentIdentity'
-import { liminhaAvatar, liminhaAvatarAlt } from '@/lib/liminha'
+import { AGENT_NAME, AGENT_TAGLINE } from '@/lib/agentIdentity'
 
 /**
  * Moldura visual compartilhada por Login, Cadastro e Recuperação de senha.
  * Fundo #001336 com halos nas cores da marca (ciano, violeta, limão).
  *
- * O LIMINHA NAS TELAS DE ENTRADA (30/12)
- * O dono pediu um avatar maior, "interagindo com o usuário", nestas telas. Ele
- * fica ACIMA do cartão, centralizado, a 112 px: é o primeiro rosto que a pessoa
- * vê, antes de digitar a senha. Três coisas fazem ele "conversar" em vez de só
- * posar:
+ * O LIMINHA SAIU DAQUI (30/12, pedido do dono)
+ * Antes ele ficava FORA do cartão, acima do formulário, a 112 px, com uma fala
+ * embaixo ("Oi! Eu sou o Liminha…"). O dono pediu para:
+ *   1. tirar o fundo/mancha atrás dele;
+ *   2. trazê-lo para DENTRO da delimitação central (o cartão dos campos);
+ *   3. remover a frase que o acompanhava.
  *
- *   1. ENTRA — sobe 14 px e aparece, uma vez, quando a tela abre (`liminha-enter`).
- *   2. ACENA — depois de entrar, a mão dele cumprimenta em ciclo lento
- *      (`liminha-wave`, 4,5 s com pausa entre os acenos). É o "oi" sem texto.
- *   3. OLHA PARA O FORMULÁRIO — o boneco é o elemento mais alto, e o cartão
- *      vem logo abaixo: o olhar dele cai naturalmente onde a pessoa age.
+ * Então a moldura voltou a ser só a moldura: fundo, cabeçalho com a marca e o
+ * nome do agente, e o cartão no centro. Quem coloca o boneco dentro do cartão
+ * agora é a própria página (Login, Signup, ForgotPassword), usando o componente
+ * `LiminhaNoCartao`. Assim cada tela decide onde ele encaixa no seu layout, em
+ * vez de a moldura impor uma faixa fixa no topo.
  *
- * Ao lado do boneco vai uma fala curta do próprio Liminha, quebrando o gelo e
- * deixando claro quem é quem: o BONECO é o Liminha, o AGENTE é o ACL (o nome do
- * agente aparece no topo da moldura, não na fala do boneco).
- *
- * ACESSIBILIDADE: as animações vivem em `prefers-reduced-motion: no-preference`
- * (ver main.css), então quem desliga movimento no sistema vê o boneco parado,
- * sem aceno nem entrada. O `alt` descreve o Liminha para quem usa leitor de tela.
- *
- * NOTA: `MASCOT_NAME` é usado só aqui, para o texto da fala. Nunca troque por
- * AGENT_NAME — são duas coisas diferentes.
+ * NÃO recoloque a imagem aqui: qualquer coisa acima do cartão empurra o
+ * formulário para baixo e é exatamente o que o dono pediu para desfazer.
  */
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
@@ -60,28 +52,8 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="relative z-10 flex-1 flex items-center justify-center px-4 pb-10">
-        <div className="w-full max-w-md">
-          {/* O Liminha recebe a pessoa antes do formulário. O boneco entra e
-              acena; a fala é dele, não do agente. */}
-          <div className="flex flex-col items-center gap-2 mb-5 liminha-enter">
-            <img
-              src={liminhaAvatar}
-              alt={liminhaAvatarAlt}
-              width={112}
-              height={119}
-              draggable={false}
-              decoding="async"
-              className="liminha-wave h-[112px] w-auto drop-shadow-[0_10px_28px_rgba(20,205,215,0.22)] select-none"
-            />
-            <p className="text-[13px] text-white/55 text-center px-6 leading-snug">
-              Oi! Eu sou o <span className="text-[#8FEDF3] font-medium">{MASCOT_NAME}</span>. Eu
-              acompanho o {AGENT_NAME.split(':')[0]} nas respostas — entra que eu te mostro.
-            </p>
-          </div>
-
-          <div className="animate-slide-up-fade">{children}</div>
-        </div>
+      <main className="relative z-10 flex-1 flex items-center justify-center px-4 pb-16">
+        <div className="w-full max-w-md animate-slide-up-fade">{children}</div>
       </main>
 
       <footer className="relative z-10 py-6 text-center text-xs text-white/25">

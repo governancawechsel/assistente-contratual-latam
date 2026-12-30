@@ -16,6 +16,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { AuthShell } from '@/components/auth/AuthShell'
 import { AuthSubmitButton, AuthSwitchLink } from '@/components/auth/AuthButtons'
+import { LiminhaNoCartao } from '@/components/auth/LiminhaNoCartao'
 import { useAuth } from '@/hooks/use-auth'
 import pb from '@/lib/pocketbase/client'
 
@@ -74,8 +75,16 @@ export default function Login() {
 
   return (
     <AuthShell>
-      <div className="rounded-3xl p-6 md:p-8 space-y-6 border border-[#14CDD7]/12 bg-[#073A79]/15 backdrop-blur-xl shadow-2xl shadow-black/30">
-        <div className="space-y-1.5">
+      <div className="rounded-3xl p-6 md:p-8 border border-[#14CDD7]/12 bg-[#073A79]/15 backdrop-blur-xl shadow-2xl shadow-black/30">
+        {/*
+          O Liminha fica DENTRO do cartão, no topo, centralizado. Pedido de
+          30/12: sem fundo atrás dele, dentro da delimitação dos campos, e sem a
+          frase que antes o acompanhava. Ele entra com `liminha-wave` (o aceno
+          definido em main.css) e é o único enfeite do cabeçalho do cartão.
+        */}
+        <LiminhaNoCartao className="liminha-enter mb-3 flex justify-center" />
+
+        <div className="space-y-1.5 text-center">
           <h1 className="font-display text-2xl font-semibold tracking-tight text-white">
             Acesso ao assistente
           </h1>
@@ -83,7 +92,7 @@ export default function Login() {
         </div>
 
         <Form {...form}>
-          <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="mt-6 space-y-4">
             <FormField
               control={form.control}
               name="email"
@@ -162,7 +171,9 @@ export default function Login() {
           </form>
         </Form>
 
-        <AuthSwitchLink text="Não tem uma conta?" linkText="Criar conta" to="/cadastro" />
+        <div className="mt-6">
+          <AuthSwitchLink text="Não tem uma conta?" linkText="Criar conta" to="/cadastro" />
+        </div>
       </div>
     </AuthShell>
   )

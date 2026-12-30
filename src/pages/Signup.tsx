@@ -17,6 +17,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { AuthShell } from '@/components/auth/AuthShell'
 import { AuthSubmitButton, AuthSwitchLink } from '@/components/auth/AuthButtons'
+import { LiminhaNoCartao } from '@/components/auth/LiminhaNoCartao'
 import { useAuth } from '@/hooks/use-auth'
 
 const schema = z
@@ -66,8 +67,14 @@ export default function Signup() {
 
   return (
     <AuthShell>
-      <div className="rounded-3xl p-6 md:p-8 space-y-6 border border-[#14CDD7]/12 bg-[#073A79]/15 backdrop-blur-xl shadow-2xl shadow-black/30">
-        <div className="space-y-1.5">
+      <div className="rounded-3xl p-6 md:p-8 border border-[#14CDD7]/12 bg-[#073A79]/15 backdrop-blur-xl shadow-2xl shadow-black/30">
+        {/*
+          Mesmo tratamento do login: o Liminha DENTRO do cartão, centralizado,
+          sem fundo atrás e sem frase. O aceno é a animação `liminha-wave`.
+        */}
+        <LiminhaNoCartao className="liminha-enter mb-3 flex justify-center" />
+
+        <div className="space-y-1.5 text-center">
           <h1 className="font-display text-2xl font-semibold tracking-tight text-white">
             Criar acesso
           </h1>
@@ -75,7 +82,7 @@ export default function Signup() {
         </div>
 
         <Form {...form}>
-          <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="mt-6 space-y-4">
             <FormField
               control={form.control}
               name="name"
@@ -179,7 +186,9 @@ export default function Signup() {
           </form>
         </Form>
 
-        <AuthSwitchLink text="Já tem uma conta?" linkText="Entrar" to="/login" />
+        <div className="mt-6">
+          <AuthSwitchLink text="Já tem uma conta?" linkText="Entrar" to="/login" />
+        </div>
       </div>
     </AuthShell>
   )
