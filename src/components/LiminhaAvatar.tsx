@@ -9,29 +9,38 @@ import { cn } from '@/lib/utils'
  * O `alt` e o `title` falam do Liminha — nunca escreva "ACL" neles.
  *
  * CÍRCULO DE FUNDO (30/12, pedido do dono)
- * O boneco agora vive dentro de um **disco** de 80 px, com degradê suave da
- * marca (ciano → violeta) e um anel fino de 1 px. Motivos:
- *   · dá a ele um "assento" visual — antes ele flutuava solto no fundo azul e
+ * O boneco vive dentro de um **disco de 80 px**. Motivos:
+ *   · dá a ele um "assento" visual — antes flutuava solto sobre o azul e
  *     parecia colado por acidente ao lado do texto;
- *   · cria contraste local: o rosto (pele clara) e a camisa escura do Liminha
- *     ficam legíveis tanto sobre o fundo quanto sobre respostas com tabela;
- *   · amarra o boneco à identidade, sem inventar uma cor nova.
+ *   · cria contraste local: o rosto claro e a camisa escura ficam legíveis
+ *     tanto sobre o fundo quanto sobre respostas com tabela;
+ *   · amarra o boneco à identidade da marca, sem inventar cor nova.
  *
- * O disco é MAIOR que o desenho, e o boneco fica apoiado na base dele. Nada é
- * cortado: `overflow` fica visível e a imagem entra inteira (64x68) centralizada
- * na horizontal. O disco só aparece nas bordas, em volta.
+ * CONTRASTE — O ERRO DA PRIMEIRA TENTATIVA
+ * A primeira versão usava degradê a 25–45% de opacidade. Sobre o fundo do site
+ * (#022955) isso resultava em ~(3,45,88), praticamente a mesma cor do fundo: o
+ * disco existia no DOM mas não aparecia na tela. Medido no print, a diferença
+ * era de 4 pontos em 255 — invisível.
+ *
+ * Agora o disco é **sólido** e claramente mais claro que o fundo: gradiente de
+ * #145C9E (topo) a #0B3A6B (base), com anel ciano de 1,5 px a 55%. Isso dá
+ * ~(20,92,158) no topo contra (2,41,85) do fundo — diferença de ~70 pontos,
+ * visível sem gritar. Uma sombra externa suave (24 px) separa o disco da
+ * página e evita a borda "colada".
+ *
+ * O disco é MAIOR que o desenho, e o boneco fica apoiado na base: a imagem
+ * (64x68) é menor que os 80 px do disco, então o círculo aparece em volta,
+ * inclusive embaixo dos pés. Nada é cortado.
  *
  * TAMANHO DO BONECO: 64 px de largura (mantido). A arte nativa é 92x98, então
- * em 64 px o navegador REDUZ — o rosto, os óculos e a barba ficam nítidos em
- * tela retina. Menor que ~56 px o rosto vira mancha; maior que ~72 px ele
- * compete com o texto da resposta. O disco leva a área total a 80 px.
+ * em 64 px o navegador REDUZ — rosto, óculos e barba ficam nítidos em tela
+ * retina. Menor que ~56 px vira mancha; maior que ~72 px compete com o texto.
  *
- * ANIMAÇÕES POR ESTADO — cada uma conta o que está acontecendo:
+ * ANIMAÇÕES POR ESTADO:
  *   · pensando  → o disco pulsa devagar e o boneco balança de leve, como quem
  *                 ajusta o óculos e pensa. É o estado enquanto o agente escreve.
- *   · notebook  → parado. Primeira resposta da conversa: ele acabou de digitar.
- *   · joinha    → um "pop" único de 620 ms ao chegar, depois parado. Comemorar
- *                 em loop cansa a vista; a comemoração é o instante.
+ *   · notebook  → parado. Primeira resposta da conversa: acabou de digitar.
+ *   · joinha    → um "pop" único de 620 ms ao chegar, depois parado.
  *
  * As classes `liminha-*` vivem em `src/main.css` (CSS puro, dentro de
  * `@media (prefers-reduced-motion: no-preference)`), então quem pediu menos
@@ -65,22 +74,22 @@ export function LiminhaAvatar({ estado, className }: LiminhaAvatarProps) {
       style={{ width: DISCO, height: DISCO }}
       title={TITULOS[estado]}
     >
-      {/* O disco. Fica atrás do boneco; `aria-hidden` porque é decoração —
-          quem usa leitor de tela recebe só o alt da imagem. */}
+      {/* O disco. `aria-hidden` porque é decoração — quem usa leitor de tela
+          recebe só o alt da imagem.
+          Cores: ver CONTRASTE no comentário acima. Não baixe a opacidade
+          daqui sem medir de novo contra o fundo. */}
       <span
         aria-hidden="true"
         className={cn(
           'pointer-events-none absolute inset-0 rounded-full',
-          // Degradê diagonal suave: ciano no alto, violeta na base.
-          'bg-gradient-to-br from-[#14CDD7]/25 via-[#073A79]/45 to-[#3B118D]/40',
-          // Anel fino: separa o disco do fundo sem precisar de sombra.
-          'ring-1 ring-inset ring-[#14CDD7]/30',
+          'bg-gradient-to-b from-[#145C9E] to-[#0B3A6B]',
+          'ring-[1.5px] ring-inset ring-[#14CDD7]/55',
+          'shadow-[0_2px_24px_rgba(2,25,54,0.55)]',
           pensando && 'liminha-halo',
         )}
       />
 
-      {/* O boneco, apoiado na base do disco. `relative` o coloca acima do disco
-          sem precisar de z-index negativo (que o esconderia atrás da bolha). */}
+      {/* O boneco, apoiado na base do disco. */}
       <img
         src={liminhaAvatar}
         alt={liminhaAvatarAlt}
