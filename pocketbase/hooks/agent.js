@@ -1505,6 +1505,19 @@ routerAdd(
         .logger()
         .info('agente: prompt montado', 'chars', perguntaEnviada.length, 'pergunta', message.length)
 
+      // KEEP-ALIVE SSE (30/12): a pergunta analítica de indicadores leva até 27s
+      // até o primeiro token, e o proxy corta a conexão em ~15s sem bytes — era
+      // isso que deixava a tela azul e vazia ("Failed to read response body").
+      // Escrevemos os cabeçalhos e um comentário SSE ANTES de chamar o modelo:
+      // linhas iniciadas por ':' são ignoradas pelo cliente, mas o tráfego
+      // mantém a conexão viva enquanto o modelo pensa.
+      e.response.header().set('Content-Type', 'text/event-stream')
+      e.response.header().set('Cache-Control', 'no-cache')
+      e.response.header().set('X-Conversation-Id', conv.id)
+      e.response.header().set('X-Accel-Buffering', 'no')
+      $response.write(e, ': pensando\n\n')
+      $response.flush(e)
+
       const iter = $ai.agent('assistente-contratual').chat({
         user_id: userId,
         conversation_id: conv.id,
@@ -1512,9 +1525,6 @@ routerAdd(
         stream: true,
       })
 
-      e.response.header().set('Content-Type', 'text/event-stream')
-      e.response.header().set('Cache-Control', 'no-cache')
-      e.response.header().set('X-Conversation-Id', conv.id)
       $response.stream(e, iter)
     } catch (err) {
       if (err instanceof SkipAiConfigError) {
