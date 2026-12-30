@@ -32,7 +32,7 @@ export default function Layout() {
             <Outlet />
           </main>
         </SidebarInset>
-        <AssistantMascot offsetForSidebar />
+        <AssistantMascot />
       </SidebarProvider>
     </div>
   )
