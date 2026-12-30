@@ -1494,6 +1494,12 @@ routerAdd(
         id: conversationId,
       })
 
+      // Telemetria de tamanho: o tempo até a primeira resposta cresce junto com
+      // o prompt. Este log permite ver quando um bloco voltou a inflar.
+      $app
+        .logger()
+        .info('agente: prompt montado', 'chars', perguntaEnviada.length, 'pergunta', message.length)
+
       const iter = $ai.agent('assistente-contratual').chat({
         user_id: userId,
         conversation_id: conv.id,
