@@ -177,7 +177,12 @@ routerAdd(
         chv.indexOf('wechsel') >= 0 ||
         chv.indexOf('latam') >= 0
 
-      const perguntarWeb = !saudacao && message.length >= 8
+      // NÃO buscar na web quando a resposta está na base do contrato. Medido em
+      // 30/12: a palavra "contrato" fazia disparar a busca e a resposta levava
+      // 25s (contra 2s de "oi"), estourando o corte de 15s do proxy. Se a
+      // pergunta é sobre o contrato, o anexo, SLA, a Wechsel ou a LATAM, a fonte
+      // é a memória do agente — a web não acrescenta nada e só atrasa.
+      const perguntarWeb = !saudacao && !sobreContrato && message.length >= 8
 
       if (perguntarWeb) {
         const VAZIAS = {
