@@ -92,7 +92,15 @@ export default function Chat() {
 
   const isNew = !conversationId || conversationId === 'nova'
 
-  /** Mede quanto falta, em pixels, para a última pergunta alcançar o topo. */
+  /**
+   * Mede quanto falta, em pixels, para a última pergunta alcançar o topo.
+   *
+   * Não usa `scrollHeight`: ele inclui o próprio espaçador, então cada ajuste
+   * mudava a medida seguinte e o efeito de layout entrava em loop (erro
+   * "Maximum update depth exceeded"). Aqui mede-se só o conteúdo que existe
+   * antes do espaçador e o padding inferior do container — valores que não
+   * dependem do tamanho do espaçador.
+   */
   const calcularEspaco = useCallback((): number => {
     const container = scrollRef.current
     if (!container) return 0
@@ -100,12 +108,25 @@ export default function Chat() {
     const perguntas = container.querySelectorAll<HTMLElement>('[data-role="user"]')
     const ultima = perguntas[perguntas.length - 1]
     if (!ultima) return 0
-    // Posição do topo da pergunta dentro do scroll.
     const topoContainer = container.getBoundingClientRect().top
     const topoPergunta = ultima.getBoundingClientRect().top
     const alvoNoScroll = topoPergunta - topoContainer + container.scrollTop - TOPO
-    // Tudo o que já existe abaixo do topo da pergunta (inclui o pb do container).
-    const abaixo = container.scrollHeight - alvoNoScroll
+    // Último conteúdo real, ignorando o espaçador (marcado com aria-hidden).
+    const inner = container.firstElementChild as HTMLElement | null
+    let ultimoConteudo: Element | null = inner?.lastElementChild ?? null
+    if (ultimoConteudo?.getAttribute('aria-hidden') === 'true') {
+      ultimoConteudo = ultimoConteudo.previousElementSibling
+    }
+    const fimDoConteudo = ultimoConteudo
+      ? ultimoConteudo.getBoundingClientRect().bottom
+      : (inner?.getBoundingClientRect().top ?? topoContainer)
+    const baseNoScroll = fimDoConteudo - topoContainer + container.scrollTop
+    const paddingInferior = parseFloat(getComputedStyle(container).paddingBottom) || 0
+    // O espaçador recebe a margem `space-y-8` (2rem) acima dele; ela também conta.
+    const raiz = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+    const margemEspaco = raiz * 2
+    // Altura de rolagem que o conteúdo sem espaçador ocupa abaixo da pergunta.
+    const abaixo = baseNoScroll + paddingInferior + margemEspaco - alvoNoScroll
     const falta = container.clientHeight - abaixo
     return falta > 0 ? Math.ceil(falta) : 0
   }, [])
