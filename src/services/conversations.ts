@@ -116,6 +116,26 @@ export async function appendMessage(
 }
 
 /**
+ * Espera entre tentativas. O proxy da hospedagem corta a conexão em ~15s sem
+ * tráfego, e o modelo pode levar mais que isso para o primeiro token. Quando
+ * isso acontece a leitura morre com `TypeError: Failed to read response body`,
+ * mas o servidor TERMINA o turno e grava a resposta — por isso vale repetir.
+ */
+const ESPERA_ANTES_DE_REPETIR_MS = 2500
+const TENTATIVAS = 2
+
+/** Erros em que vale repetir: a conexão caiu, não houve resposta de erro. */
+function ehFalhaDeLeitura(err: unknown): boolean {
+  const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err)
+  return (
+    /Failed to read response body/i.test(msg) ||
+    /network error/i.test(msg) ||
+    /fetch failed/i.test(msg) ||
+    /terminated/i.test(msg)
+  )
+}
+
+/**
  * Chamada ao agente nativo em streaming. Na primeira vez NÃO envia conversation_id
  * (o runtime gera o id real); depois envia o agent_conversation_id salvo.
  */
@@ -126,36 +146,59 @@ async function runAgentTurn(
   onChunk: (deltaText: string, accumulatedText: string) => void,
   attachmentIds?: string[],
 ): Promise<{ content: string; resolvedAgentId: string }> {
-  let assistantContent = ''
-  const res = await fetch(`${import.meta.env.VITE_POCKETBASE_URL}/backend/v1/agent/chat`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: pb.authStore.token,
-    },
-    body: JSON.stringify({
-      message,
-      conversation_id: agentConversationId,
-      // Ids de chat_attachments: o hook troca cada um pelo texto já convertido.
-      attachment_ids: attachmentIds && attachmentIds.length > 0 ? attachmentIds : undefined,
-    }),
-    signal,
-  })
+  let ultimoErro: unknown = null
 
-  const result = await streamAgentChat(res, {
-    onChunk: (delta, acc) => {
-      assistantContent = acc
-      onChunk(delta, acc)
-    },
-    signal,
-  })
+  for (let tentativa = 1; tentativa <= TENTATIVAS; tentativa++) {
+    let assistantContent = ''
+    let resolvedHeader = ''
+    try {
+      const res = await fetch(`${import.meta.env.VITE_POCKETBASE_URL}/backend/v1/agent/chat`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: pb.authStore.token,
+        },
+        body: JSON.stringify({
+          message,
+          conversation_id: agentConversationId,
+          // Ids de chat_attachments: o hook troca cada um pelo texto já convertido.
+          attachment_ids: attachmentIds && attachmentIds.length > 0 ? attachmentIds : undefined,
+        }),
+        signal,
+      })
 
-  const content = stripCitations(result.content || assistantContent)
-  // O id real da conversa do agente chega no done (result.conversation_id) e
-  // também no header X-Conversation-Id.
-  const resolvedAgentId =
-    result.conversation_id || res.headers.get('X-Conversation-Id') || agentConversationId || ''
-  return { content, resolvedAgentId }
+      // O id do runtime vem no cabeçalho, mesmo quando o corpo se perde depois.
+      resolvedHeader = res.headers.get('X-Conversation-Id') || ''
+
+      const result = await streamAgentChat(res, {
+        onChunk: (delta, acc) => {
+          assistantContent = acc
+          onChunk(delta, acc)
+        },
+        signal,
+      })
+
+      const content = stripCitations(result.content || assistantContent)
+      const resolvedAgentId = result.conversation_id || resolvedHeader || agentConversationId || ''
+      return { content, resolvedAgentId }
+    } catch (err) {
+      ultimoErro = err
+      // Cancelamento da pessoa: não repete.
+      if (signal?.aborted) throw err
+      if (!ehFalhaDeLeitura(err) || tentativa === TENTATIVAS) {
+        // Guarda o id do runtime para o chamador conseguir procurar a resposta
+        // que o servidor eventualmente gravou.
+        if (resolvedHeader) {
+          const comId = err as Error & { conversationId?: string }
+          comId.conversationId = resolvedHeader
+        }
+        throw err
+      }
+      await new Promise((r) => setTimeout(r, ESPERA_ANTES_DE_REPETIR_MS))
+    }
+  }
+
+  throw ultimoErro instanceof Error ? ultimoErro : new Error('Falha ao consultar o assistente.')
 }
 
 export interface SendAgentMessageInput {
@@ -175,6 +218,30 @@ export interface SendAgentMessageResult {
   assistantContent: string
   userSeq: number
   assistantSeq: number
+}
+
+/**
+ * Procura no histórico do próprio agente a última resposta gravada para esta
+ * conversa. Serve para o caso em que a leitura do stream falhou depois de o
+ * servidor ter concluído o turno: a resposta existe, só não chegou pela rede.
+ */
+async function recuperarUltimaResposta(agentConversationId: string): Promise<string> {
+  try {
+    const reg = await pb.send<{ messages?: Array<{ role?: string; content?: string }> }>(
+      '/backend/v1/agent/historico',
+      { method: 'GET', query: { conversation_id: agentConversationId, limit: 4 } },
+    )
+    const msgs = reg?.messages || []
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      const m = msgs[i]
+      if (m && m.role === 'assistant' && typeof m.content === 'string' && m.content.trim()) {
+        return stripCitations(m.content)
+      }
+    }
+    return ''
+  } catch {
+    return ''
+  }
 }
 
 /**
@@ -226,13 +293,37 @@ export async function sendAgentMessage(
 
   // O id que vai pro agente é o DELE (agent_conversation_id), nunca o do espelho.
   const agentConversationId = conversation.agent_conversation_id || null
-  const { content: assistantContent, resolvedAgentId } = await runAgentTurn(
-    input.message,
-    agentConversationId,
-    input.signal,
-    input.onChunk,
-    input.attachmentIds,
-  )
+
+  let assistantContent = ''
+  let resolvedAgentId = agentConversationId || ''
+  try {
+    const saida = await runAgentTurn(
+      input.message,
+      agentConversationId,
+      input.signal,
+      input.onChunk,
+      input.attachmentIds,
+    )
+    assistantContent = saida.content
+    resolvedAgentId = saida.resolvedAgentId
+  } catch (err) {
+    // A leitura do stream falhou (proxy cortou), mas o servidor pode ter
+    // concluído o turno. Tenta recuperar a resposta do histórico do agente
+    // antes de desistir: a pessoa vê a resposta em vez de um erro.
+    const comId = err as Error & { conversationId?: string }
+    const idParaBuscar = comId.conversationId || agentConversationId || ''
+    if (!input.signal?.aborted && idParaBuscar) {
+      const recuperado = await recuperarUltimaResposta(idParaBuscar)
+      if (recuperado) {
+        assistantContent = recuperado
+        resolvedAgentId = idParaBuscar
+      } else {
+        throw err
+      }
+    } else {
+      throw err
+    }
+  }
 
   if (resolvedAgentId && resolvedAgentId !== conversation.agent_conversation_id) {
     const updated = await touchConversation(conversation, undefined, resolvedAgentId)
