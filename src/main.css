@@ -131,8 +131,122 @@
   .animate-mascot-glow {
     animation: mascot-glow 4.2s ease-in-out infinite;
   }
-}
 
+  /* ============================================================
+     Liminha — animações de estado (usadas em LiminhaAvatar)
+
+     A ideia: o boneco não é decoração, ele comunica o estado do agente.
+     Enquanto o agente escreve, o Liminha "ajusta o óculos e pensa": um
+     balanço curto e contínuo, com o halo respirando devagar. Quando a
+     resposta chega, ele dá um "pop" único de comemoração e para —
+     comemorar em loop cansa a vista.
+
+     Tudo dentro de `prefers-reduced-motion: no-preference`: quem pediu
+     menos movimento no sistema operacional não recebe nenhuma delas.
+     ============================================================ */
+  @media (prefers-reduced-motion: no-preference) {
+    /* Pensando: inclina para o lado e volta, como quem apoia o queixo na mão
+       e ajusta o óculos. 3,2s é lento o bastante para não distrair. */
+    @keyframes liminha-think {
+      0%,
+      100% {
+        transform: rotate(-3deg) translateY(0);
+      }
+      35% {
+        transform: rotate(2.5deg) translateY(-2px);
+      }
+      65% {
+        transform: rotate(-1deg) translateY(-1px);
+      }
+    }
+
+    .liminha-think {
+      animation: liminha-think 3.2s ease-in-out infinite;
+      transform-origin: 50% 85%;
+      will-change: transform;
+    }
+
+    /* Halo: respira em opacidade e escala, bem devagar. */
+    @keyframes liminha-halo {
+      0%,
+      100% {
+        opacity: 0.3;
+        transform: translate(-50%, -50%) scale(0.9);
+      }
+      50% {
+        opacity: 0.6;
+        transform: translate(-50%, -50%) scale(1.05);
+      }
+    }
+
+    .liminha-halo {
+      animation: liminha-halo 2.8s ease-in-out infinite;
+    }
+
+    /* Resposta concluída: um pulo curto de chegada, uma vez só. */
+    @keyframes liminha-pop {
+      0% {
+        transform: scale(0.82) translateY(3px);
+        opacity: 0.6;
+      }
+      55% {
+        transform: scale(1.06) translateY(-2px);
+        opacity: 1;
+      }
+      100% {
+        transform: scale(1) translateY(0);
+        opacity: 1;
+      }
+    }
+
+    .liminha-pop {
+      animation: liminha-pop 620ms cubic-bezier(0.34, 1.56, 0.64, 1) 1 both;
+    }
+
+    /* Entrada do boneco grande das telas de autenticação: sobe e para. */
+    @keyframes liminha-enter {
+      0% {
+        opacity: 0;
+        transform: translateY(14px) scale(0.94);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .liminha-enter {
+      animation: liminha-enter 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    /* Aceno: a mão do Liminha nas telas de entrada. Gira em torno do canto
+       inferior direito, como um cumprimento de verdade. */
+    @keyframes liminha-wave {
+      0%,
+      60%,
+      100% {
+        transform: rotate(0deg);
+      }
+      68% {
+        transform: rotate(-6deg);
+      }
+      76% {
+        transform: rotate(5deg);
+      }
+      84% {
+        transform: rotate(-4deg);
+      }
+      92% {
+        transform: rotate(2deg);
+      }
+    }
+
+    .liminha-wave {
+      animation: liminha-wave 4.5s ease-in-out infinite;
+      transform-origin: 50% 90%;
+    }
+  }
+}
 /* ============================================================
    Tipografia das respostas do agente (Markdown)
    Identidade Wechsel: Inter no corpo, Outfit nos títulos,
