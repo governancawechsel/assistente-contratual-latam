@@ -4,11 +4,12 @@ import { funkoAvatar, funkoAvatarAlt } from '@/lib/avatar'
 import { cn } from '@/lib/utils'
 
 /**
- * Bonequinho do assistente no canto inferior DIREITO.
+ * Bonequinho do assistente no canto inferior DIREITO, em busto.
  *
- * O próprio arquivo é um WebP animado de dois quadros: fica com o polegar para
- * cima e, de tempos em tempos, leva a mão ao rosto e ajusta os óculos.
- * Além disso flutua suavemente e tem um halo pulsante.
+ * O arquivo é um WebP animado de dois quadros: fica com o polegar para cima e,
+ * de tempos em tempos, leva a mão ao rosto e ajusta os óculos.
+ * A imagem é 191×192 (maior que o tamanho de exibição) para ficar nítida em
+ * telas de alta densidade, e usa `image-rendering` padrão, sem corte.
  */
 export function AssistantMascot() {
   const [open, setOpen] = useState(true)
@@ -30,10 +31,10 @@ export function AssistantMascot() {
   return (
     <div className="pointer-events-none fixed bottom-4 right-3 z-40 sm:bottom-6 sm:right-5">
       <div className="group relative flex items-end gap-2">
-        {/* Balão — fica à esquerda do bonequinho, já que ele encosta na borda direita */}
+        {/* Balão — à esquerda do bonequinho, que encosta na borda direita */}
         <div
           className={cn(
-            'pointer-events-auto mb-10 max-w-[176px] rounded-2xl rounded-br-sm border border-[#14CDD7]/25 bg-[#073A79]/95 px-3.5 py-2.5 text-xs leading-snug text-white/85 shadow-xl shadow-black/40 backdrop-blur-md transition-all duration-500',
+            'pointer-events-auto mb-14 max-w-[176px] rounded-2xl rounded-br-sm border border-[#14CDD7]/25 bg-[#073A79]/95 px-3.5 py-2.5 text-xs leading-snug text-white/85 shadow-xl shadow-black/40 backdrop-blur-md transition-all duration-500',
             hint ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0',
           )}
         >
@@ -41,7 +42,7 @@ export function AssistantMascot() {
           Posso consultar o contrato para você.
         </div>
 
-        {/* Bonequinho */}
+        {/* Bonequinho em busto */}
         <button
           type="button"
           onClick={() => setHint((v) => !v)}
@@ -55,11 +56,11 @@ export function AssistantMascot() {
           <img
             src={funkoAvatar}
             alt={funkoAvatarAlt}
-            width={77}
-            height={150}
-            loading="lazy"
+            width={191}
+            height={192}
+            loading="eager"
             decoding="async"
-            className="h-[104px] w-auto select-none drop-shadow-[0_10px_24px_rgba(0,0,0,0.55)] sm:h-[128px]"
+            className="h-[128px] w-auto select-none drop-shadow-[0_12px_26px_rgba(0,0,0,0.6)] sm:h-[152px]"
             draggable={false}
           />
         </button>
