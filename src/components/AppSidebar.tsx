@@ -226,9 +226,6 @@ export function AppSidebar() {
           <SidebarTrigger className="text-white/50 hover:text-white" />
         </div>
 
-        <p className="px-1 -mt-1 font-display text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7FE7EE]/70">
-          {AGENT_ROLE}
-        </p>
         <Button
           className="w-full justify-start gap-2 bg-[#14CDD7]/10 hover:bg-[#14CDD7]/20 text-[#8FEDF3] border border-[#14CDD7]/25 h-10 rounded-xl transition-all"
           onClick={() => navigate('/')}
