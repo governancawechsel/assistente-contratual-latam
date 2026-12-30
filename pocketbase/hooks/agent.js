@@ -1090,8 +1090,28 @@ routerAdd(
         .replace(/\s+/g, ' ')
         .trim()
 
+      // REGRA x OPERAÇÃO (30/12) — a separação que evita a resposta errada.
+      //
+      // "qual o prazo do SLA emergencial?" é pergunta de REGRA: está no Anexo 02,
+      // nos índices de memória. Antes, as palavras "sla" e "prazo" disparavam
+      // TAMBÉM o bloco de monitoramento e o de indicadores, injetando ~10 KB de
+      // operação do dia (628 OS, taxas por base) numa pergunta que não é sobre
+      // isso. O modelo se perdia: respondia "4 horas" para o SLA emergencial,
+      // quando o contrato diz 1h de atendimento e 4h de solução LPU (residente).
+      //
+      // Agora a pergunta de REGRA tem precedência: quando ela cita prazo, SLA,
+      // atendimento, solução ou prioridade, os blocos de OPERAÇÃO não entram.
+      const perguntaDeRegra =
+        /(sla|prazo|tempo de atendimento|tempo de solucao|prioridade|emergencial|nivel de servico|penaliz|multa|indice|meta)/i.test(
+          chvMon + ' ',
+        ) &&
+        !/(quantas|quantos|abertas|aberta|fora do prazo|vencidas|vencendo|hoje|atrasadas|backlog|fila|status)/i.test(
+          chvMon + ' ',
+        )
+
       const pedeMonitoramento =
-        /(monitoramento|ordem de servico|ordem de serviço|o\.?s\b|os aberta|abertas|corretiva|corretivas|preventiva|preventivas|sla|fora do prazo|prazo|atencao|atencao|urgente|urgentes|painel|indicador|indicadores|satisfacao|satisfacao|pesquisa|orcamento|orcamentista|chamado|chamados|pendente|pendentes|backlog|fila)/i.test(
+        !perguntaDeRegra &&
+        /(monitoramento|ordem de servico|ordem de serviço|o\.?s\b|os aberta|abertas|corretiva|corretivas|preventiva|preventivas|fora do prazo|urgente|urgentes|painel|satisfacao|pesquisa|orcamento|orcamentista|chamado|chamados|pendente|pendentes|backlog|fila)/i.test(
           chvMon + ' ',
         )
 
@@ -1231,8 +1251,12 @@ routerAdd(
         .replace(/\s+/g, ' ')
         .trim()
 
+      // Indicadores são DESEMPENHO (taxas acumuladas), não REGRA de prazo.
+      // Mesma armadilha do monitoramento: "sla" e "prazo" faziam o bloco entrar
+      // em pergunta de regra e o modelo misturava as camadas. Aqui o bloco só
+      // entra quando a pergunta é de desempenho/índice/resultado de verdade.
       const pedeIndicador =
-        /(indicador|indicadores|desempenho|performance|sla|nivel de servico|meta|multa|penaliz|contrato esta|como estamos|resultado|solucao|aging|satisfacao|preventiva|corretiva|prazo|aderencia|cumprimento|atingido|abaixo da meta)/i.test(
+        /(indicador|indicadores|desempenho|performance|nivel de servico|contrato esta|como estamos|resultado|aging|satisfacao|aderencia|cumprimento|atingido|abaixo da meta|meta de|ranque|ranking|pior base|melhor base)/i.test(
           chvInd + ' ',
         )
 
