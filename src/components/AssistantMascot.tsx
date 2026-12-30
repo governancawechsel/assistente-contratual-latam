@@ -56,11 +56,11 @@ export function AssistantMascot() {
           <img
             src={funkoAvatar}
             alt={funkoAvatarAlt}
-            width={191}
-            height={192}
+            width={258}
+            height={260}
             loading="eager"
             decoding="async"
-            className="h-[128px] w-auto select-none drop-shadow-[0_12px_26px_rgba(0,0,0,0.6)] sm:h-[152px]"
+            className="h-[132px] w-auto select-none drop-shadow-[0_12px_26px_rgba(0,0,0,0.6)] sm:h-[152px]"
             draggable={false}
           />
         </button>
