@@ -358,18 +358,6 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="p-4 space-y-4">
-        <div className="rounded-2xl p-4 relative overflow-hidden border border-[#14CDD7]/15 bg-gradient-to-br from-[#073A79]/40 to-[#3B118D]/25">
-          <div className="absolute -top-6 -right-6 w-20 h-20 rounded-full bg-[#CCF224]/10 blur-2xl" />
-          <h4 className="font-display font-semibold text-sm text-white mb-1.5 flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#CCF224]" />
-            Base normativa
-          </h4>
-          <p className="text-xs text-white/55 leading-relaxed">
-            Contrato, anexos, procedimentos operacionais, cadastro de bases e organograma do
-            contrato — num só lugar.
-          </p>
-        </div>
-
         <div className="flex items-center justify-between px-2 py-1 rounded-xl hover:bg-white/5 transition-colors cursor-pointer group">
           <div className="flex items-center gap-3 min-w-0">
             <Avatar className="w-8 h-8 border border-white/10">
