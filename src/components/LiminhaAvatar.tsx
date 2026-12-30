@@ -23,8 +23,8 @@ import { cn } from '@/lib/utils'
  *     aparecia, mas só como uma fatia fina em volta — lia como um anel, não
  *     como um círculo de fundo.
  *
- * Nesta versão a proporção é **104 px de disco para 68 px de boneco**: sobra
- * ~18 px de disco em cada lado, o que faz o círculo ser lido como círculo. O
+ * Nesta versão a proporção é **88 px de disco para 56 px de boneco**: sobra
+ * ~16 px de disco em cada lado, o que faz o círculo ser lido como círculo. O
  * boneco fica apoiado na base (não centralizado), porque um personagem em pé
  * dentro de um círculo precisa "pisar" nele para parecer natural.
  *
@@ -33,10 +33,9 @@ import { cn } from '@/lib/utils'
  * contra (2,41,85) do fundo — ~70 pontos de diferença, visível sem gritar.
  * Sombra externa suave de 24 px separa o disco da página.
  *
- * TAMANHO DO BONECO: 68 px de largura. A arte nativa é 92x98, então o navegador
- * REDUZ — rosto, óculos e barba ficam nítidos em tela retina. Menor que ~56 px
- * vira mancha; maior que ~72 px o disco precisa crescer junto e o conjunto
- * começa a competir com o texto da resposta.
+ * TAMANHO DO BONECO: 56 px de largura (reduzido de 68 px, pedido do dono). A
+ * arte nativa é 92x98, então o navegador REDUZ — rosto, óculos e barba ficam
+ * nítidos em tela retina. Menor que ~52 px vira mancha.
  *
  * ANIMAÇÕES POR ESTADO:
  *   · pensando  → o disco pulsa devagar e o boneco balança de leve, como quem
@@ -56,10 +55,10 @@ interface LiminhaAvatarProps {
 }
 
 /** Diâmetro do disco de fundo, em px. Ver PROPORÇÃO acima. */
-const DISCO = 104
+const DISCO = 88
 
 /** Largura do boneco, em px. Ver TAMANHO DO BONECO acima. */
-const LARGURA = 68
+const LARGURA = 56
 
 const TITULOS: Record<EstadoLiminha, string> = {
   pensando: `${MASCOT_NAME} está pensando…`,
@@ -102,7 +101,10 @@ export function LiminhaAvatar({ estado, className }: LiminhaAvatarProps) {
         decoding="async"
         draggable={false}
         className={cn(
-          'absolute bottom-[3px] left-1/2 h-auto -translate-x-1/2',
+          // Centro horizontal por `inset-x-0 mx-auto` (não por translate): as
+          // animações usam `transform`, que apagaria um translate-x e jogaria a
+          // foto para fora do centro.
+          'absolute bottom-[3px] inset-x-0 mx-auto h-auto',
           pensando && 'liminha-think',
           estado === 'joinha' && 'liminha-pop',
         )}
