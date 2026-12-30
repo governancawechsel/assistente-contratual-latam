@@ -20,6 +20,7 @@ import { listConversations, type Conversation } from '@/services/conversations'
 import { descartarAnexo, uploadAttachment, type Attachment } from '@/services/attachments'
 import { useRealtime } from '@/hooks/use-realtime'
 import { toast } from 'sonner'
+import { AGENT_NAME, AGENT_TAGLINE } from '@/lib/agentIdentity'
 
 function greeting(): string {
   const h = new Date().getHours()
@@ -127,8 +128,7 @@ export default function Index() {
             {firstName ? `, ${firstName}` : ''}
           </h1>
           <p className="text-white/55 text-base md:text-lg max-w-xl mx-auto">
-            Consultas sobre o contrato de manutenção predial{' '}
-            <span className="text-[#7FE7EE]">Wechsel × LATAM</span>.
+            Sou o <span className="text-[#7FE7EE] font-medium">{AGENT_NAME}</span>. {AGENT_TAGLINE}
           </p>
         </div>
 

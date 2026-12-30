@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react'
 import { X, Sparkles } from 'lucide-react'
 import { funkoAvatar, funkoAvatarAlt } from '@/lib/avatar'
+import { AGENT_HINT, AGENT_NAME, AGENT_SHORT } from '@/lib/agentIdentity'
 import { cn } from '@/lib/utils'
 
 /**
  * Bonequinho do assistente no canto inferior esquerdo.
  * Flutua suavemente, tem halo pulsante e reage ao ponteiro. Pode ser
  * dispensado; volta a aparecer no próximo carregamento.
+ *
+ * O balão mostra o nome do agente e, em seguida, o convite — assim o
+ * bonequinho deixa de ser um enfeite e passa a identificar quem responde.
  */
 export function AssistantMascot({ offsetForSidebar = false }: { offsetForSidebar?: boolean }) {
   const [open, setOpen] = useState(true)
@@ -36,19 +40,23 @@ export function AssistantMascot({ offsetForSidebar = false }: { offsetForSidebar
         {/* Balão */}
         <div
           className={cn(
-            'pointer-events-auto mb-9 max-w-[186px] rounded-2xl rounded-bl-sm border border-[#14CDD7]/25 bg-[#073A79]/90 px-3.5 py-2.5 text-xs leading-snug text-white/85 shadow-xl shadow-black/40 backdrop-blur-md transition-all duration-500',
+            'pointer-events-auto mb-9 max-w-[196px] rounded-2xl rounded-bl-sm border border-[#14CDD7]/25 bg-[#073A79]/90 px-3.5 py-2.5 text-xs leading-snug text-white/85 shadow-xl shadow-black/40 backdrop-blur-md transition-all duration-500',
             hint ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0',
           )}
         >
+          <span className="mb-0.5 block font-display text-[11px] font-semibold tracking-wide text-[#7FE7EE]">
+            {AGENT_SHORT}
+          </span>
           <Sparkles className="mr-1 mb-0.5 inline w-3 h-3 text-[#CCF224]" />
-          Posso consultar o contrato para você.
+          {AGENT_HINT}
         </div>
 
         {/* Bonequinho */}
         <button
           type="button"
           onClick={() => setHint((v) => !v)}
-          aria-label={funkoAvatarAlt}
+          aria-label={`${AGENT_NAME} — ${funkoAvatarAlt}`}
+          title={AGENT_NAME}
           className="pointer-events-auto relative block rounded-2xl outline-none transition-transform duration-300 ease-out hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-[#14CDD7] focus-visible:ring-offset-2 focus-visible:ring-offset-[#001336] animate-mascot-float motion-reduce:animate-none"
         >
           <span
@@ -57,7 +65,7 @@ export function AssistantMascot({ offsetForSidebar = false }: { offsetForSidebar
           />
           <img
             src={funkoAvatar}
-            alt={funkoAvatarAlt}
+            alt={AGENT_NAME}
             width={80}
             height={150}
             loading="lazy"

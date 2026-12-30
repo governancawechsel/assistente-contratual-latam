@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { WechselLogo } from '@/components/WechselLogo'
 import { AssistantMascot } from '@/components/AssistantMascot'
+import { AGENT_NAME, AGENT_TAGLINE } from '@/lib/agentIdentity'
 
 /**
  * Moldura visual compartilhada por Login, Cadastro e Recuperação de senha.
@@ -29,9 +30,11 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         <Link to="/login" className="flex items-center" aria-label="Wechsel">
           <WechselLogo size="md" showTagline />
         </Link>
-        <span className="hidden md:inline text-[11px] font-medium uppercase tracking-[0.22em] text-white/35">
-          Assistente contratual · LATAM
-        </span>
+        {/* Nome do agente no topo: é a primeira coisa que a pessoa lê ao entrar. */}
+        <div className="hidden md:flex flex-col items-end leading-tight text-right">
+          <span className="font-display text-[13px] font-semibold text-white/85">{AGENT_NAME}</span>
+          <span className="text-[11px] text-white/35">{AGENT_TAGLINE}</span>
+        </div>
       </header>
 
       <main className="relative z-10 flex-1 flex items-center justify-center px-4 pb-16">

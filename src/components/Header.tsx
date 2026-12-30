@@ -8,6 +8,7 @@ import { AccountSettingsDialog } from '@/components/account/AccountSettingsDialo
 import { setConversationFavorited, type Conversation } from '@/services/conversations'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
+import { AGENT_NAME, AGENT_ROLE } from '@/lib/agentIdentity'
 
 export function Header() {
   const location = useLocation()
@@ -59,18 +60,26 @@ export function Header() {
     <header className="flex items-center justify-between gap-3 px-4 h-16 shrink-0 sticky top-0 z-40 border-b border-white/[0.04] bg-[#001336]/40 backdrop-blur-xl">
       <div className="flex items-center gap-3 min-w-0">
         {isMobile && <SidebarTrigger className="text-white/60 hover:text-white" />}
-        {isChat ? (
-          <div className="flex items-center gap-3 animate-fade-in min-w-0">
-            <h2 className="font-medium text-sm md:text-base text-white/90 truncate">
-              Consulta contratual
-            </h2>
+
+        {/* Assinatura do agente: presente em toda tela, para a pessoa saber
+            com quem está falando — e não confundir com o painel do contrato. */}
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span
+            aria-hidden="true"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-[#14CDD7]/30 bg-[#14CDD7]/12 font-display text-[11px] font-bold tracking-wide text-[#7FE7EE]"
+          >
+            ACL
+          </span>
+          <div className="min-w-0 leading-tight">
+            <p className="font-display text-sm md:text-[15px] font-semibold text-white truncate">
+              {AGENT_NAME}
+            </p>
+            <p className="hidden sm:flex items-center gap-1 text-[11px] text-white/40 truncate">
+              <ShieldCheck className="w-3 h-3 text-[#14CDD7]/80 shrink-0" />
+              {isChat ? 'Consulta contratual' : `${AGENT_ROLE} · Wechsel × LATAM`}
+            </p>
           </div>
-        ) : (
-          <div className="hidden md:flex items-center gap-2 text-xs text-white/45">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#14CDD7]" />
-            <span>Escopo técnico · Contrato Wechsel × LATAM</span>
-          </div>
-        )}
+        </div>
       </div>
 
       <div className="flex items-center gap-1 md:gap-2 shrink-0">
