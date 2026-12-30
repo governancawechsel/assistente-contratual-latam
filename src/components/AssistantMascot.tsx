@@ -6,10 +6,9 @@ import { cn } from '@/lib/utils'
 /**
  * Bonequinho do assistente no canto inferior DIREITO, em busto.
  *
- * O arquivo é um WebP animado de dois quadros: fica com o polegar para cima e,
- * de tempos em tempos, leva a mão ao rosto e ajusta os óculos.
- * A imagem é 191×192 (maior que o tamanho de exibição) para ficar nítida em
- * telas de alta densidade, e usa `image-rendering` padrão, sem corte.
+ * O arquivo é um WebP animado de dois quadros (258x260): fica com o polegar
+ * para cima e, de tempos em tempos, leva a mão ao rosto e ajusta os óculos.
+ * É exibido a 150x151 px, metade do arquivo, para ficar nítido em telas 2x.
  */
 export function AssistantMascot() {
   const [open, setOpen] = useState(true)
@@ -34,7 +33,7 @@ export function AssistantMascot() {
         {/* Balão — à esquerda do bonequinho, que encosta na borda direita */}
         <div
           className={cn(
-            'pointer-events-auto mb-14 max-w-[176px] rounded-2xl rounded-br-sm border border-[#14CDD7]/25 bg-[#073A79]/95 px-3.5 py-2.5 text-xs leading-snug text-white/85 shadow-xl shadow-black/40 backdrop-blur-md transition-all duration-500',
+            'pointer-events-auto mb-12 max-w-[176px] rounded-2xl rounded-br-sm border border-[#14CDD7]/25 bg-[#073A79]/95 px-3.5 py-2.5 text-xs leading-snug text-white/85 shadow-xl shadow-black/40 backdrop-blur-md transition-all duration-500',
             hint ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0',
           )}
         >
@@ -56,12 +55,12 @@ export function AssistantMascot() {
           <img
             src={funkoAvatar}
             alt={funkoAvatarAlt}
-            width={258}
-            height={260}
+            width={150}
+            height={151}
             loading="eager"
             decoding="async"
-            className="select-none drop-shadow-[0_12px_26px_rgba(0,0,0,0.6)]"
-            style={{ height: '150px', width: 'auto' }}
+            className="block select-none drop-shadow-[0_12px_26px_rgba(0,0,0,0.6)]"
+            style={{ width: '150px', height: '151px' }}
             draggable={false}
           />
         </button>
