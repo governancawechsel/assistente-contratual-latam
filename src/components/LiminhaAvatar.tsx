@@ -9,32 +9,34 @@ import { cn } from '@/lib/utils'
  * O `alt` e o `title` falam do Liminha — nunca escreva "ACL" neles.
  *
  * CÍRCULO DE FUNDO (30/12, pedido do dono)
- * O boneco vive dentro de um **disco de 80 px**. Motivos:
+ * O boneco vive dentro de um **disco de 104 px**. Motivos:
  *   · dá a ele um "assento" visual — antes flutuava solto sobre o azul e
  *     parecia colado por acidente ao lado do texto;
- *   · cria contraste local: o rosto claro e a camisa escura ficam legíveis
- *     tanto sobre o fundo quanto sobre respostas com tabela;
+ *   · cria contraste local: rosto claro e camisa escura ficam legíveis tanto
+ *     sobre o fundo quanto sobre respostas com tabela;
  *   · amarra o boneco à identidade da marca, sem inventar cor nova.
  *
- * CONTRASTE — O ERRO DA PRIMEIRA TENTATIVA
- * A primeira versão usava degradê a 25–45% de opacidade. Sobre o fundo do site
- * (#022955) isso resultava em ~(3,45,88), praticamente a mesma cor do fundo: o
- * disco existia no DOM mas não aparecia na tela. Medido no print, a diferença
- * era de 4 pontos em 255 — invisível.
+ * PROPORÇÃO — O ERRO DAS DUAS PRIMEIRAS TENTATIVAS
+ *   · 1ª: disco a 25–45% de opacidade. Sobre o fundo #022955 dava ~(3,45,88),
+ *     quase igual ao fundo. Existia no DOM, invisível na tela.
+ *   · 2ª: disco de 80 px com o boneco de 64x68 ocupando quase tudo. O disco
+ *     aparecia, mas só como uma fatia fina em volta — lia como um anel, não
+ *     como um círculo de fundo.
  *
- * Agora o disco é **sólido** e claramente mais claro que o fundo: gradiente de
- * #145C9E (topo) a #0B3A6B (base), com anel ciano de 1,5 px a 55%. Isso dá
- * ~(20,92,158) no topo contra (2,41,85) do fundo — diferença de ~70 pontos,
- * visível sem gritar. Uma sombra externa suave (24 px) separa o disco da
- * página e evita a borda "colada".
+ * Nesta versão a proporção é **104 px de disco para 68 px de boneco**: sobra
+ * ~18 px de disco em cada lado, o que faz o círculo ser lido como círculo. O
+ * boneco fica apoiado na base (não centralizado), porque um personagem em pé
+ * dentro de um círculo precisa "pisar" nele para parecer natural.
  *
- * O disco é MAIOR que o desenho, e o boneco fica apoiado na base: a imagem
- * (64x68) é menor que os 80 px do disco, então o círculo aparece em volta,
- * inclusive embaixo dos pés. Nada é cortado.
+ * CONTRASTE: o disco é sólido, gradiente #145C9E (topo) → #0B3A6B (base), com
+ * anel ciano de 1,5 px a 55%. Medido no navegador: ~(18,88,153) no interior
+ * contra (2,41,85) do fundo — ~70 pontos de diferença, visível sem gritar.
+ * Sombra externa suave de 24 px separa o disco da página.
  *
- * TAMANHO DO BONECO: 64 px de largura (mantido). A arte nativa é 92x98, então
- * em 64 px o navegador REDUZ — rosto, óculos e barba ficam nítidos em tela
- * retina. Menor que ~56 px vira mancha; maior que ~72 px compete com o texto.
+ * TAMANHO DO BONECO: 68 px de largura. A arte nativa é 92x98, então o navegador
+ * REDUZ — rosto, óculos e barba ficam nítidos em tela retina. Menor que ~56 px
+ * vira mancha; maior que ~72 px o disco precisa crescer junto e o conjunto
+ * começa a competir com o texto da resposta.
  *
  * ANIMAÇÕES POR ESTADO:
  *   · pensando  → o disco pulsa devagar e o boneco balança de leve, como quem
@@ -53,11 +55,11 @@ interface LiminhaAvatarProps {
   className?: string
 }
 
-/** Diâmetro do disco de fundo, em px. */
-const DISCO = 80
+/** Diâmetro do disco de fundo, em px. Ver PROPORÇÃO acima. */
+const DISCO = 104
 
-/** Largura do boneco, em px. Ver o comentário de TAMANHO acima. */
-const LARGURA = 64
+/** Largura do boneco, em px. Ver TAMANHO DO BONECO acima. */
+const LARGURA = 68
 
 const TITULOS: Record<EstadoLiminha, string> = {
   pensando: `${MASCOT_NAME} está pensando…`,
@@ -76,8 +78,8 @@ export function LiminhaAvatar({ estado, className }: LiminhaAvatarProps) {
     >
       {/* O disco. `aria-hidden` porque é decoração — quem usa leitor de tela
           recebe só o alt da imagem.
-          Cores: ver CONTRASTE no comentário acima. Não baixe a opacidade
-          daqui sem medir de novo contra o fundo. */}
+          Não baixe a opacidade daqui sem medir de novo contra o fundo: foi
+          exatamente isso que deixou o disco invisível na primeira versão. */}
       <span
         aria-hidden="true"
         className={cn(
@@ -89,7 +91,8 @@ export function LiminhaAvatar({ estado, className }: LiminhaAvatarProps) {
         )}
       />
 
-      {/* O boneco, apoiado na base do disco. */}
+      {/* O boneco, apoiado na base do disco (não centralizado): personagem em pé
+          "pisa" no círculo, é o que parece natural. */}
       <img
         src={liminhaAvatar}
         alt={liminhaAvatarAlt}
@@ -99,7 +102,7 @@ export function LiminhaAvatar({ estado, className }: LiminhaAvatarProps) {
         decoding="async"
         draggable={false}
         className={cn(
-          'absolute bottom-0 left-1/2 h-auto -translate-x-1/2',
+          'absolute bottom-[3px] left-1/2 h-auto -translate-x-1/2',
           pensando && 'liminha-think',
           estado === 'joinha' && 'liminha-pop',
         )}
