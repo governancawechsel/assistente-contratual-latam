@@ -127,9 +127,6 @@ export default function Index() {
             {greeting()}
             {firstName ? `, ${firstName}` : ''}
           </h1>
-          <p className="text-white/55 text-base md:text-lg max-w-xl mx-auto">
-            Sou o <span className="text-[#7FE7EE] font-medium">{AGENT_NAME}</span>. {AGENT_TAGLINE}
-          </p>
         </div>
 
         {/* Entrada */}
