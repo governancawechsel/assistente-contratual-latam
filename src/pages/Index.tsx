@@ -12,7 +12,7 @@ import {
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
+
 import { ChatInput } from '@/components/ChatInput'
 import { WechselLogo } from '@/components/WechselLogo'
 import { useAuth } from '@/hooks/use-auth'
@@ -144,22 +144,19 @@ export default function Index() {
         </div>
 
         {/* Sugestões */}
-        <ScrollArea className="w-full whitespace-nowrap mb-10">
-          <div className="flex w-max space-x-3 mx-auto pb-4 px-2">
-            {QUICK_ACTIONS.map((action, i) => (
-              <Button
-                key={i}
-                variant="secondary"
-                className="rounded-full bg-white/[0.04] hover:bg-[#14CDD7]/12 border border-white/[0.06] hover:border-[#14CDD7]/30 text-white/75 hover:text-white h-10 px-5 gap-2 transition-all"
-                onClick={() => navigate(`/chat/nova?draft=${encodeURIComponent(action.label)}`)}
-              >
-                <action.icon className="w-4 h-4 text-[#14CDD7]/80" />
-                {action.label}
-              </Button>
-            ))}
-          </div>
-          <ScrollBar orientation="horizontal" className="hidden" />
-        </ScrollArea>
+        <div className="flex flex-wrap justify-center gap-3 mb-10 max-w-3xl mx-auto w-full">
+          {QUICK_ACTIONS.map((action, i) => (
+            <Button
+              key={i}
+              variant="secondary"
+              className="rounded-full bg-white/[0.04] hover:bg-[#14CDD7]/12 border border-white/[0.06] hover:border-[#14CDD7]/30 text-white/75 hover:text-white h-10 px-5 gap-2 transition-all"
+              onClick={() => navigate(`/chat/nova?draft=${encodeURIComponent(action.label)}`)}
+            >
+              <action.icon className="w-4 h-4 text-[#14CDD7]/80" />
+              {action.label}
+            </Button>
+          ))}
+        </div>
 
         {/* O que a base cobre */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 max-w-3xl mx-auto w-full">
@@ -208,15 +205,15 @@ export default function Index() {
             <span className="font-medium text-sm">Consultas recentes</span>
           </div>
 
-          <ScrollArea className="w-full whitespace-nowrap">
-            <div className="flex w-max space-x-4 pb-4">
+          <div className="w-full overflow-x-auto overscroll-x-contain pb-4 [scrollbar-width:thin]">
+            <div className="flex gap-4 w-max pr-4">
               {conversations.length === 0 && (
                 <p className="text-white/30 text-sm py-8">
                   Nenhuma consulta ainda — sua primeira conversa aparece aqui.
                 </p>
               )}
               {conversations.map((chat) => (
-                <Link to={`/chat/${chat.id}`} key={chat.id}>
+                <Link to={`/chat/${chat.id}`} key={chat.id} className="shrink-0">
                   <div className="rounded-2xl p-5 w-64 h-32 flex flex-col justify-between border border-white/[0.06] bg-white/[0.03] hover:border-[#14CDD7]/25 hover:bg-white/[0.05] transition-all hover:-translate-y-1">
                     <FileText className="w-4 h-4 text-[#14CDD7]/60" />
                     <div>
@@ -232,8 +229,7 @@ export default function Index() {
                 </Link>
               ))}
             </div>
-            <ScrollBar orientation="horizontal" className="hidden" />
-          </ScrollArea>
+          </div>
         </div>
       </div>
     </div>
