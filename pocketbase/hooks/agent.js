@@ -273,7 +273,8 @@ routerAdd(
             (limite || 5) +
             '&srsearch=' +
             encodeURIComponent(busca)
-          const j = buscarJson(url, 8)
+          // Timeout curto: a busca é complemento, não pode atrasar a resposta.
+          const j = buscarJson(url, 4)
           if (!j || !j.query || !j.query.search) return []
           // O TÍTULO nomeia o objeto: vale 3; o trecho só desempata.
           // Sem isso, "tamanho" fazia a busca casar com Maceió e Caruaru em vez
@@ -310,7 +311,7 @@ routerAdd(
             idioma +
             '.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&format=json&redirects=1&titles=' +
             encodeURIComponent(titulos.join('|'))
-          const j = buscarJson(url, 10)
+          const j = buscarJson(url, 5)
           if (!j || !j.query || !j.query.pages) return []
           const saida = []
           const chaves = Object.keys(j.query.pages)
@@ -370,17 +371,11 @@ routerAdd(
           }
         }
 
-        // Numa pergunta que NÃO é sobre o contrato, a definição curta do
-        // DuckDuckGo ainda pode ajudar quando a Wikipédia não rendeu.
-        if (blocos.length === 0 && !sobreContrato) {
-          const urlDdg =
-            'https://api.duckduckgo.com/?format=json&no_html=1&skip_disambig=1&q=' +
-            encodeURIComponent(termo)
-          const jd = buscarJson(urlDdg, 8)
-          if (jd && jd.AbstractText) {
-            adicionar(jd.Heading || termo, jd.AbstractText, jd.AbstractSource || 'DuckDuckGo')
-          }
-        }
+        // DuckDuckGo REMOVIDO (30/12): a API parou de responder e o hook
+        // esperava o timeout inteiro ANTES de chamar o modelo. Medido: um "oi"
+        // levava 4s; "O que e PMOC?" levava 18s e estourava o corte de 15s do
+        // proxy, e a pessoa via a tela vazia com "Failed to read response body".
+        // A Wikipédia responde em 0,1s e cobre o mesmo caso — ficou só ela.
 
         // ---- imagens: só quando a pessoa pede para ver algo ----
         const pedeImagem =
@@ -449,7 +444,7 @@ routerAdd(
               encodeURIComponent(termoBusca) +
               '&prop=imageinfo&iiprop=url|extmetadata|mime&iiurlwidth=1000'
 
-            const j = buscarJson(url, 12, UA_PROPRIA)
+            const j = buscarJson(url, 6, UA_PROPRIA)
             if (!j || !j.query || !j.query.pages) return []
 
             const saida = []
