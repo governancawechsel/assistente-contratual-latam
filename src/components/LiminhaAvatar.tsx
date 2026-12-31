@@ -48,6 +48,13 @@ export type EstadoLiminha = 'pensando' | 'joinha'
 export const LARGURA = 60
 
 /**
+ * Cor da borda azul que circunda o Liminha. Compartilhada com o avatar do
+ * usuário no chat, para que os dois usem o mesmo azul. Não é aplicada no
+ * Liminha (a borda já vem na arte do PNG); é só o valor de referência.
+ */
+export const LIMINHA_BORDA_COR = '#14CDD7'
+
+/**
  * Animação de cada estado.
  *
  *   pensando → `.liminha-pensa`: inclinação lenta com pausa, como quem apoia o
