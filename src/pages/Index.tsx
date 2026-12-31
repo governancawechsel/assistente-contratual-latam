@@ -44,6 +44,24 @@ const QUICK_ACTIONS = [
   { icon: Wrench, label: 'PMOC e climatização' },
 ]
 
+/** Quantos cards de sugestão e de consultas recentes a tela inicial mostra. */
+const SUGESTOES_VISIVEIS = 3
+const CONSULTAS_RECENTES_VISIVEIS = 3
+
+/**
+ * Janela de sugestões do dia: avança um item por dia (dia UTC), então o conjunto
+ * visível muda ao longo do tempo, fica estável durante o dia e nunca repete item
+ * dentro da janela (pool maior que o tamanho da janela).
+ */
+function sugestoesDoDia() {
+  const dia = Math.floor(Date.now() / 86_400_000)
+  const inicio = dia % QUICK_ACTIONS.length
+  return Array.from(
+    { length: SUGESTOES_VISIVEIS },
+    (_, k) => QUICK_ACTIONS[(inicio + k) % QUICK_ACTIONS.length],
+  )
+}
+
 export default function Index() {
   const { user, pocketbaseIdentity } = useAuth()
   const navigate = useNavigate()
@@ -145,7 +163,7 @@ export default function Index() {
 
         {/* Sugestões */}
         <div className="flex flex-wrap justify-center gap-3 mb-10 max-w-3xl mx-auto w-full">
-          {QUICK_ACTIONS.map((action, i) => (
+          {sugestoesDoDia().map((action, i) => (
             <Button
               key={i}
               variant="secondary"
@@ -205,18 +223,17 @@ export default function Index() {
             <span className="font-medium text-sm">Consultas recentes</span>
           </div>
 
-          <div className="w-full overflow-x-auto overscroll-x-contain pb-4 [scrollbar-width:thin]">
-            <div className="flex gap-4 w-max pr-4">
-              {conversations.length === 0 && (
-                <p className="text-white/30 text-sm py-8">
-                  Nenhuma consulta ainda — sua primeira conversa aparece aqui.
-                </p>
-              )}
-              {conversations.map((chat) => (
-                <Link to={`/chat/${chat.id}`} key={chat.id} className="shrink-0">
-                  <div className="rounded-2xl p-5 w-64 h-32 flex flex-col justify-between border border-white/[0.06] bg-white/[0.03] hover:border-[#14CDD7]/25 hover:bg-white/[0.05] transition-all hover:-translate-y-1">
+          {conversations.length === 0 ? (
+            <p className="text-white/30 text-sm py-8">
+              Nenhuma consulta ainda — sua primeira conversa aparece aqui.
+            </p>
+          ) : (
+            <div className="grid grid-cols-3 gap-3 sm:gap-4 w-full">
+              {conversations.slice(0, CONSULTAS_RECENTES_VISIVEIS).map((chat) => (
+                <Link to={`/chat/${chat.id}`} key={chat.id} className="block min-w-0">
+                  <div className="rounded-2xl p-4 sm:p-5 w-full h-32 flex flex-col justify-between border border-white/[0.06] bg-white/[0.03] hover:border-[#14CDD7]/25 hover:bg-white/[0.05] transition-all hover:-translate-y-1">
                     <FileText className="w-4 h-4 text-[#14CDD7]/60" />
-                    <div>
+                    <div className="min-w-0">
                       <h4 className="text-white font-medium text-sm mb-1 truncate">{chat.title}</h4>
                       <p className="text-white/35 text-xs">
                         {new Date(chat.last_message_at).toLocaleDateString('pt-BR', {
@@ -229,7 +246,7 @@ export default function Index() {
                 </Link>
               ))}
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>
