@@ -111,7 +111,7 @@ export function ChatMessage({
       </div>
 
       {isUser && (
-        <div className="flex-shrink-0 mt-0.5 flex items-center justify-center">
+        <div className="flex-shrink-0 self-start flex items-center justify-center">
           {/* Mesmo tamanho do boneco do Liminha; centralização por flex, sem translate. */}
           <Avatar className="border border-white/10" style={{ width: LARGURA, height: LARGURA }}>
             {user?.photo ? <AvatarImage src={user.photo} alt={`Foto de ${user.name}`} /> : null}

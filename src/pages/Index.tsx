@@ -12,12 +12,11 @@ import {
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 
 import { ChatInput } from '@/components/ChatInput'
 import { WechselLogo } from '@/components/WechselLogo'
 import { useAuth } from '@/hooks/use-auth'
-import { getUserInitials } from '@/lib/auth-service'
+
 import { listConversations, type Conversation } from '@/services/conversations'
 import { descartarAnexo, uploadAttachment, type Attachment } from '@/services/attachments'
 import { useRealtime } from '@/hooks/use-realtime'
@@ -143,17 +142,7 @@ export default function Index() {
           <div className="flex justify-center mb-2">
             <WechselLogo size="lg" showTagline />
           </div>
-          {/* Mesma medida do boneco do Liminha (60px). Centralização por flex, sem translate. */}
-          {user && (
-            <div className="flex justify-center">
-              <Avatar className="h-[60px] w-[60px] border border-white/10">
-                {user.photo ? <AvatarImage src={user.photo} alt={`Foto de ${user.name}`} /> : null}
-                <AvatarFallback className="bg-gradient-to-br from-[#14CDD7]/30 to-[#3B118D]/50 text-white text-lg font-semibold">
-                  {getUserInitials(user.name)}
-                </AvatarFallback>
-              </Avatar>
-            </div>
-          )}
+
           <h1 className="font-display text-3xl md:text-4xl lg:text-[40px] font-semibold tracking-tight text-white">
             {greeting()}
             {firstName ? `, ${firstName}` : ''}
