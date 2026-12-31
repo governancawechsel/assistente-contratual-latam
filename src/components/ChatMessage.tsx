@@ -1,6 +1,6 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { MarkdownContent } from '@/components/MarkdownContent'
-import { LiminhaAvatar, type EstadoLiminha } from '@/components/LiminhaAvatar'
+import { LiminhaAvatar, LARGURA, type EstadoLiminha } from '@/components/LiminhaAvatar'
 import { useAuth } from '@/hooks/use-auth'
 import { getUserInitials } from '@/lib/auth-service'
 import { formatarTamanho, type Attachment } from '@/services/attachments'
@@ -111,10 +111,11 @@ export function ChatMessage({
       </div>
 
       {isUser && (
-        <div className="flex-shrink-0 mt-1">
-          <Avatar className="w-8 h-8 border border-white/10">
+        <div className="flex-shrink-0 mt-0.5 flex items-center justify-center">
+          {/* Mesmo tamanho do boneco do Liminha; centralização por flex, sem translate. */}
+          <Avatar className="border border-white/10" style={{ width: LARGURA, height: LARGURA }}>
             {user?.photo ? <AvatarImage src={user.photo} alt={`Foto de ${user.name}`} /> : null}
-            <AvatarFallback className="bg-[#3B118D]/50 text-white text-xs">
+            <AvatarFallback className="bg-[#3B118D]/50 text-white text-lg font-semibold">
               {user ? getUserInitials(user.name) : 'EU'}
             </AvatarFallback>
           </Avatar>

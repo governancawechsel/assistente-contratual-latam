@@ -45,7 +45,7 @@ import { cn } from '@/lib/utils'
 export type EstadoLiminha = 'pensando' | 'joinha'
 
 /** Largura de exibição, em px. Ver TAMANHO. */
-const LARGURA = 60
+export const LARGURA = 60
 
 /**
  * Animação de cada estado.
