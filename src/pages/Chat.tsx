@@ -551,17 +551,17 @@ export default function Chat() {
             const isUser = message.role === 'user'
             const editable = isUser && index === lastUserIndex && canEdit
             const anexosDaMensagem = anexosPorMensagem[message.id] || []
-            // O Liminha acompanha a resposta: no notebook quando é a PRIMEIRA
-            // resposta da conversa (ele acabou de digitar), joinha nas demais.
-            // Durante o stream quem manda é o componente, que força 'pensando'.
-            const primeiraResposta = index === 1 && messages[0]?.role === 'user'
+            // O Liminha acompanha a resposta. Quem decide a pose é o componente
+            // `LiminhaAvatar`: 'pensando' fixo durante o stream e, depois da
+            // resposta, alternância entre as outras poses. Aqui não se escolhe
+            // pose — só se diz que a mensagem é do assistente.
             return (
               <ChatMessage
                 key={message.id}
                 role={message.role}
                 anchor={message.id}
                 anexos={anexosDaMensagem}
-                estadoLiminha={primeiraResposta ? 'notebook' : 'joinha'}
+                estadoLiminha="joinha"
                 content={
                   isEditing ? (
                     <ChatMessageEditor

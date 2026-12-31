@@ -185,6 +185,79 @@
       animation: liminha-halo 2.8s ease-in-out infinite;
     }
 
+    /* ── PENSANDO (mão no queixo, ponto de interrogação) ──
+       Enquanto o agente processa, esta pose fica FIXA. O movimento só sugere
+       vida: inclinação lenta com pausa, como quem apoia o queixo e olha para
+       o alto pensando. 3,6 s não compete com o texto ao lado.
+
+       Sem `translate`: só rotação em torno do próprio centro. */
+    @keyframes liminha-pensa {
+      0%,
+      100% {
+        transform: rotate(-2.5deg);
+      }
+      32% {
+        transform: rotate(1.8deg);
+      }
+      58% {
+        transform: rotate(1.2deg);
+      }
+      82% {
+        transform: rotate(-1.5deg);
+      }
+    }
+
+    .liminha-pensa {
+      animation: liminha-pensa 3.6s ease-in-out infinite;
+      transform-origin: 50% 55%;
+      will-change: transform;
+    }
+
+    /* ── NOTEBOOK: debruçado no laptop, digitando ──
+       Balanço curto e constante, como o corpo de quem digita. Discreto de
+       propósito: a pessoa está lendo a resposta. */
+    @keyframes liminha-digita {
+      0%,
+      100% {
+        transform: rotate(0deg) scale(1);
+      }
+      50% {
+        transform: rotate(-1.2deg) scale(1.018);
+      }
+    }
+
+    .liminha-digita {
+      animation: liminha-digita 2.4s ease-in-out infinite;
+      transform-origin: 50% 60%;
+    }
+
+    /* ── TROCA ENTRE POSES ──
+       Depois da resposta, o boneco alterna entre joinha, boa, aponta, notebook
+       e ola a cada 4,2 s. Sem esta transição a imagem "pula" de um desenho
+       para outro e parece falha de carregamento.
+
+       220 ms: o olho registra a troca como intencional, e é curto o bastante
+       para não atrasar a leitura ao lado. Só escala e opacidade — nada de
+       deslocar (ver o topo do arquivo). */
+    @keyframes liminha-troca {
+      0% {
+        opacity: 0;
+        transform: scale(0.9);
+      }
+      60% {
+        opacity: 1;
+        transform: scale(1.03);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    .liminha-troca {
+      animation: liminha-troca 220ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+    }
+
     /* Resposta concluída: um pulo curto de chegada, uma vez só. */
     @keyframes liminha-pop {
       0% {
